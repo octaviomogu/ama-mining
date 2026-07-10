@@ -8,7 +8,6 @@ import TrustBar from './components/TrustBar'
 import WhyAMA from './components/WhyAMA'
 import About from './components/About'
 import Services from './components/Services'
-import MarketAnalysis from './components/MarketAnalysis'
 import Regions from './components/Regions'
 import Team from './components/Team'
 import Contact from './components/Contact'
@@ -26,7 +25,6 @@ export default function Home() {
       <WhyAMA t={t} />
       <About t={t} />
       <Services t={t} />
-      <MarketAnalysis t={t} />
       <Regions t={t} />
       <Team t={t} />
       <Contact t={t} />
