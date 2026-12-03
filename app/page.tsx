@@ -15,12 +15,12 @@ import {
   Download,
   CheckCircle,
 } from 'lucide-react'
-import IntelligencePreview from './components/IntelligencePreview'
+
 import TrustBar from './components/TrustBar'
 
 const content = {
   es: {
-    nav: ['Nosotros', 'Servicios', 'Regiones', 'Equipo', 'Inteligencia', 'Contacto'],
+    nav: ['Nosotros', 'Servicios', 'Regiones', 'Equipo', 'Herramientas', 'Contacto'],
     heroLabel: 'Andes Mining Advisory',
     heroTitle1: 'Protegemos y',
     heroTitle2: 'maximizamos su activo',
@@ -70,7 +70,7 @@ const content = {
   },
 
   en: {
-    nav: ['About', 'Services', 'Regions', 'Team', 'Intelligence', 'Contact'],
+    nav: ['About', 'Services', 'Regions', 'Team', 'Tools', 'Contact'],
     heroLabel: 'Andes Mining Advisory',
     heroTitle1: 'Protect and',
     heroTitle2: 'maximize your asset',
@@ -179,10 +179,13 @@ export default function Home() {
             <a href="#services" className="hover:text-[#D4A017] transition-all">{t.nav[1]}</a>
             <a href="#regions" className="hover:text-[#D4A017] transition-all">{t.nav[2]}</a>
             <a href="#team" className="hover:text-[#D4A017] transition-all">{t.nav[3]}</a>
-            <a href="#intelligence" className="hover:text-[#D4A017] transition-all">{t.nav[4]}</a>
+            <a href="/tools" className="hover:text-[#D4A017] transition-all font-semibold">{t.nav[4]}</a>
             <a href="#contact" className="hover:text-[#D4A017] transition-all">{t.nav[5]}</a>
           </nav>
 
+          <a href="/tools" className="md:hidden text-[#D4A017] font-semibold text-xs">
+            {lang === 'es' ? 'Herramientas' : 'Tools'}
+          </a>
           <button
             onClick={() => setLang(lang === 'es' ? 'en' : 'es')}
             className="border border-zinc-700 hover:border-[#D4A017] rounded-full px-4 py-2 text-sm flex items-center gap-2 transition-all"
@@ -314,8 +317,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Intelligence Preview */}
-      <IntelligencePreview lang={lang} />
+      
 
       {/* Regions Section */}
       <section id="regions" className="py-32 bg-[#050505]">
@@ -449,7 +451,10 @@ export default function Home() {
                     placeholder={t.downloadPlaceholder}
                     className="flex-1 bg-black border border-zinc-700 focus:border-[#D4A017] outline-none rounded-2xl px-5 py-3 text-white transition-all"
                   />
-                  <button className="bg-[#D4A017] hover:bg-[#f0bc2f] transition-all text-black font-bold px-6 py-3 rounded-2xl whitespace-nowrap flex items-center gap-2">
+                  <a href="/tools" className="md:hidden text-[#D4A017] font-semibold text-xs">
+            {lang === 'es' ? 'Herramientas' : 'Tools'}
+          </a>
+          <button className="bg-[#D4A017] hover:bg-[#f0bc2f] transition-all text-black font-bold px-6 py-3 rounded-2xl whitespace-nowrap flex items-center gap-2">
                     <Download size={18} />
                     {t.downloadButton}
                   </button>
@@ -553,7 +558,10 @@ export default function Home() {
                   />
                 </div>
 
-                <button
+                <a href="/tools" className="md:hidden text-[#D4A017] font-semibold text-xs">
+            {lang === 'es' ? 'Herramientas' : 'Tools'}
+          </a>
+          <button
                   type="submit"
                   className="w-full bg-[#D4A017] hover:bg-[#f0bc2f] transition-all text-black font-bold py-5 rounded-2xl shadow-[0_0_40px_rgba(212,160,23,0.35)]"
                 >
