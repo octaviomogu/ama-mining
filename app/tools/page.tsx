@@ -201,19 +201,86 @@ export default function ToolsPage() {
             </p>
           </div>
 
-          <div className="rounded-[28px] border border-zinc-800 bg-[#101010] p-8">
-            <FileCheck size={32} className="text-[#D4A017] mb-5" />
-            <span className="text-xs text-zinc-500 uppercase tracking-widest">
-              En desarrollo
-            </span>
-            <h3 className="text-2xl font-black mt-3 mb-3">
-              AMA Plan Studio
-            </h3>
-            <p className="text-zinc-400 leading-relaxed">
-              Generador paramétrico de planos de exploración,
-              explotación y mensura minera.
-            </p>
-          </div>
+          <Link
+  href="/tools/plan-studio/polygon"
+  className="group block rounded-[28px] border border-[#D4A017]/60 bg-[#121212] p-8 transition hover:border-[#D4A017] hover:bg-[#19170F]"
+>
+  <div className="mb-5 flex items-center justify-between">
+    <svg
+      width="42"
+      height="42"
+      viewBox="0 0 48 48"
+      fill="none"
+      stroke="#D4A017"
+      strokeWidth="2"
+    >
+      <polygon points="5,8 29,8 29,18 43,18 43,40 17,40 17,28 5,28" />
+      <circle cx="5" cy="8" r="3" fill="#D4A017" />
+      <circle cx="43" cy="40" r="3" fill="#D4A017" />
+    </svg>
+
+    <span className="rounded-full border border-[#D4A017]/40 px-3 py-1 text-xs text-[#D4A017]">
+      BETA 0.3
+    </span>
+  </div>
+
+  <p className="text-xs tracking-[3px] text-[#D4A017]">
+    AMA PROFESSIONAL WORKSPACE
+  </p>
+
+  <h2 className="mt-3 text-2xl font-black text-white">
+    Polygon Studio
+  </h2>
+
+  <p className="mt-3 text-sm leading-relaxed text-zinc-400">
+    Diseña, reconstruye, geolocaliza y exporta
+    concesiones mineras desde un entorno integrado.
+  </p>
+
+  <div className="mt-5 grid grid-cols-2 gap-2 text-xs text-zinc-300">
+    <span>Importación documental</span>
+    <span>Geometrías complejas</span>
+    <span>Cartografía y satélite</span>
+    <span>Exportación Shapefile</span>
+    <span>Capas de mensura</span>
+    <span>Proyectos AMA</span>
+  </div>
+
+  <div className="mt-6 rounded-xl bg-[#D4A017] px-5 py-3 text-center font-bold text-black">
+    Abrir Polygon Studio
+  </div>
+</Link>
+
+<Link
+  href="/tools/plan-studio"
+  className="group block rounded-[28px] border border-zinc-800 hover:border-[#D4A017] bg-[#101010] p-8 transition-all hover:-translate-y-1"
+>
+  <div className="flex justify-between items-start mb-5">
+    <FileCheck size={32} className="text-[#D4A017]" />
+    <span className="text-xs text-[#D4A017] border border-[#D4A017]/40 rounded-full px-3 py-1">
+      Beta 0.1
+    </span>
+  </div>
+
+  <span className="text-xs text-[#D4A017] uppercase tracking-widest">
+    Ingeniería minera
+  </span>
+
+  <h3 className="text-2xl font-black mt-3 mb-3">
+    AMA Plan Studio
+  </h3>
+
+  <p className="text-zinc-400 leading-relaxed mb-6">
+    Generador paramétrico de planos de exploración minera.
+    Coordenadas UTM, vértices, superficies, distancias
+    y azimuts. Exportación CSV y SVG.
+  </p>
+
+  <div className="flex items-center justify-between text-[#D4A017] font-semibold">
+    Abrir Plan Studio
+    <ArrowRight size={20} />
+  </div>
+</Link>
 
         </div>
 
