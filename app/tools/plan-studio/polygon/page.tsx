@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import SmartImport from '../../components/SmartImport'
+import type { SmartImportData } from '../../components/SmartImport'
 import LayerManager from '../../components/LayerManager'
 import ProjectManager from '../../components/ProjectManager'
 import SHPStudio from '../../components/SHPStudio'
@@ -12,6 +13,21 @@ import ClaimsManager from '../../components/ClaimsManager'
 import IrregularClaimsManager from '../../components/IrregularClaimsManager'
 import type { ClaimGridResult } from '../../lib/claims-engine'
 import RegulatoryPanel from '../../components/RegulatoryPanel'
+import WorkspaceShell from '../../components/workspace/WorkspaceShell'
+import type { WorkspaceTab } from '../../components/workspace/WorkspaceShell'
+import ProfessionalPlanStudio from '../../components/workspace/ProfessionalPlanStudio'
+import MoriCadBridge from '../../components/workspace/MoriCadBridge'
+import ProjectSyncPanel from '../../components/workspace/ProjectSyncPanel'
+import ProjectIntegrityView from '../../components/workspace/ProjectIntegrityView'
+
+import {
+  generateProject,
+  isGenerationCurrent,
+} from '../../lib/ama-core'
+
+import type {
+  GeneratedProject,
+} from '../../lib/ama-core'
 
 import type {
   ConcessionMode,
@@ -91,16 +107,17 @@ const fmt = (v: number, decimals = 2) =>
   })
 
 const inputClass =
-  'w-full min-w-0 rounded-lg border border-zinc-700 bg-[#080808] px-3 py-2 text-white outline-none focus:border-[#D4A017]'
+  'w-full min-w-0 rounded-lg border border-zinc-700 bg-[#080808] px-3 py-3 text-base text-white outline-none focus:border-[#D4A017]'
 
 const buttonClass =
   'rounded-lg border border-zinc-700 px-4 py-2 text-sm hover:border-[#D4A017] hover:text-[#D4A017] disabled:opacity-40'
 
 export default function PolygonStudio() {
-  const [name, setName] = useState('PVARAS 1')
-  const [rows, setRows] = useState<VertexRow[]>(rectangle)
+  const [name, setName] = useState('')
+  const [rows, setRows] = useState<VertexRow[]>([1, 2, 3, 4].map(i => ({ name: `V${i}`, east: '', north: '' })))
   const [datum, setDatum] = useState('PSAD56')
   const [zone, setZone] = useState('18S')
+  const [confirmedCRS, setConfirmedCRS] = useState('')
 
   const [specialPoints, setSpecialPoints] =
     useState<ProjectPoint[]>([])
@@ -113,10 +130,56 @@ export default function PolygonStudio() {
   const [project, setProject] =
     useState<MiningProject | null>(null)
 
+  const [draftBase, setDraftBase] =
+    useState<MiningProject | null>(null)
+
+  const [generatedProject, setGeneratedProject] =
+    useState<GeneratedProject | null>(null)
+
+  const [generationError, setGenerationError] =
+    useState('')
+
   const [concessionMode, setConcessionMode] =
-    useState<ConcessionMode>('exploration')
+    useState<ConcessionMode>('unknown')
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>('project')
+  const [entry, setEntry] = useState('')
+
+  function startEntry(kind: string, tab: WorkspaceTab) {
+    setEntry(kind)
+    setActiveTab(tab)
+    requestAnimationFrame(() => document.getElementById('ama-preparation')?.scrollIntoView({ block: 'start' }))
+  }
+
+  function correctCRS(nextDatum: string, nextZone: string) {
+    if (nextDatum === datum && nextZone === zone) return
+
+    const hasCoordinates =
+      rows.some(row => row.east.trim() || row.north.trim()) ||
+      specialPoints.length > 0 ||
+      (project?.geometry.claims.length ?? 0) > 0
+
+    if (hasCoordinates && !window.confirm(
+      `Corregir sistema de referencia de todo el proyecto?\n\n` +
+      `Actual: ${datum} / UTM ${zone}\n` +
+      `Nuevo: ${nextDatum} / UTM ${nextZone}\n\n` +
+      `Se conservaran todos los valores Este y Norte, ` +
+      `incluyendo pertenencias y puntos especiales.\n\n` +
+      `Esta operacion NO transforma coordenadas. ` +
+      `Confirme que todas las capas corresponden al nuevo sistema.\n\n` +
+      `Guarde previamente cualquier edicion independiente de MORI CAD.`
+    )) return
+
+    setDatum(nextDatum)
+    setZone(nextZone)
+    setConfirmedCRS('')
+    setGenerationError('')
+  }
 
   function clearLayers() {
+    setConfirmedCRS('')
+    setGeneratedProject(null)
+    setGenerationError('')
+    setDraftBase(null)
     setConcessionMode('unknown')
     setProject(null)
     setSpecialPoints([])
@@ -259,7 +322,8 @@ export default function PolygonStudio() {
     clearLayers()
 
     setProject(createProject())
-    setName('Nuevo proyecto')
+    setName('')
+    setActiveTab('geometry')
     setDatum('PSAD56')
     setZone('18S')
 
@@ -299,6 +363,7 @@ export default function PolygonStudio() {
       }))
     )
 
+    setActiveTab('geometry')
     setSpecialPoints(
       loaded.geometry.points.map(point => ({
         ...point,
@@ -391,7 +456,7 @@ export default function PolygonStudio() {
       )
     }
 
-    const base = project ?? createProject()
+    const base = project ?? draftBase ?? createProject()
 
     if (
       !['PSAD56', 'WGS84', 'SAD69'].includes(datum) ||
@@ -402,21 +467,7 @@ export default function PolygonStudio() {
       )
     }
 
-    if (
-      project &&
-      (
-        project.crs.datum !== datum ||
-        project.crs.zone !== zone
-      ) &&
-      (
-        specialPoints.length > 0 ||
-        project.geometry.claims.length > 0
-      )
-    ) {
-      throw new Error(
-        'No se puede modificar el CRS de capas existentes sin transformar sus coordenadas.'
-      )
-    }
+
 
     return {
       ...base,
@@ -460,6 +511,56 @@ export default function PolygonStudio() {
           ...point,
         })),
       },
+    }
+  }
+
+  function handleGenerateProject() {
+
+    if (confirmedCRS !== datum + '/' + zone) {
+      setGenerationError(
+        'Confirme el datum y huso antes de generar.'
+      )
+      return
+    }
+
+    setGenerationError('')
+
+    try {
+
+      const input = buildProject()
+
+      const generated = generateProject(input)
+
+      setDraftBase(input)
+      setGeneratedProject(generated)
+      requestAnimationFrame(() => document.getElementById('ama-results')?.scrollIntoView({ block: 'start' }))
+
+    } catch (error) {
+
+      setGenerationError(
+        error instanceof Error
+          ? error.message
+          : 'No fue posible generar el proyecto.'
+      )
+
+    }
+  }
+
+  let generationCurrent = false
+
+  if (generatedProject && result && confirmedCRS === datum + '/' + zone) {
+
+    try {
+
+      generationCurrent = isGenerationCurrent(
+        generatedProject,
+        buildProject()
+      )
+
+    } catch {
+
+      generationCurrent = false
+
     }
   }
 
@@ -510,17 +611,201 @@ export default function PolygonStudio() {
         </Link>
 
         <p className="mt-8 text-xs tracking-[4px] text-[#D4A017]">
-          PROJECT ATLAS / POLYGON ENGINE
+          AMA MINING STUDIO / PROFESSIONAL WORKSPACE
         </p>
 
         <h1 className="mt-3 text-4xl md:text-5xl font-black">
-          Polygon <span className="text-[#D4A017]">Studio.</span>
+          Mining <span className="text-[#D4A017]">Studio.</span>
         </h1>
 
         <p className="mt-3 text-zinc-400">
           Editor de perímetros mineros y geometrías escalonadas.
         </p>
 
+        <section className="my-6 rounded-2xl border border-zinc-700 bg-[#121212] p-5 md:p-7">
+          <p className="text-sm font-bold text-[#D4A017]">PASO 1</p>
+          <h2 className="mt-2 text-2xl font-bold">¿Cómo desea iniciar su proyecto?</h2>
+          <p className="mt-2 text-base text-zinc-300">Seleccione la información que tiene disponible.</p>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {([
+              ['manual', 'geometry', 'Ingresar coordenadas UTM', 'Escriba los vértices de la concesión.'],
+              ['document', 'project', 'Importar documento', 'PDF, Excel, Word, CSV o texto.'],
+              ['shape', 'project', 'Importar Shapefile', 'Abra un archivo ZIP geoespacial.'],
+              ['ama', 'project', 'Abrir proyecto guardado', 'Continúe un proyecto .AMA.'],
+              ['regular', 'claims', 'Crear grupo regular', 'Genere una cuadrícula de pertenencias.'],
+              ['irregular', 'claims', 'Crear grupo irregular', 'Diseñe un grupo escalonado.'],
+            ] as const).map(([kind, tab, title, description]) => (
+              <button key={kind} type="button" aria-pressed={entry === kind}
+                onClick={() => startEntry(kind, tab)}
+                className={'min-h-24 rounded-xl border p-4 text-left focus-visible:outline-2 focus-visible:outline-[#D4A017] ' + (entry === kind ? 'border-[#D4A017] bg-[#D4A017]/10' : 'border-zinc-600 bg-black hover:border-[#D4A017]')}>
+                <span className="block text-lg font-bold">{title}</span>
+                <span className="mt-1 block text-sm text-zinc-300">{description}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="my-6 rounded-2xl border border-[#D4A017]/50 bg-[#121212] p-5 md:p-7">
+
+          <h2 className="text-xl font-bold">
+            Sistema de coordenadas
+          </h2>
+
+          <p className="mt-2 text-base text-zinc-300">
+            Seleccione el datum y huso de las coordenadas originales.
+            Puede corregirlos en cualquier momento.
+          </p>
+
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+
+            <label className="block text-base font-medium">
+              Datum de origen
+
+              <select
+                className={inputClass + ' mt-2'}
+                value={datum}
+                onChange={e => correctCRS(e.target.value, zone)}
+              >
+                <option value="PSAD56">PSAD56 - La Canoa</option>
+                <option value="WGS84">WGS84</option>
+                <option value="SAD69">SAD69</option>
+              </select>
+
+            </label>
+
+            <label className="block text-base font-medium">
+              Huso UTM
+
+              <select
+                className={inputClass + ' mt-2'}
+                value={zone}
+                onChange={e => correctCRS(datum, e.target.value)}
+              >
+                <option value="18S">18 Sur</option>
+                <option value="19S">19 Sur</option>
+              </select>
+
+            </label>
+
+          </div>
+
+          <div className="mt-5 rounded-xl border border-zinc-700 bg-black p-4">
+
+            <p className="text-sm text-zinc-300">
+              Sistema de referencia seleccionado
+            </p>
+
+            <p className="mt-1 text-xl font-bold text-[#D4A017]">
+              {datum} / UTM {zone}
+            </p>
+
+            <label className="mt-4 flex cursor-pointer items-start gap-3 text-base">
+
+              <input
+                type="checkbox"
+                className="mt-1 h-6 w-6 shrink-0 accent-[#D4A017]"
+                checked={confirmedCRS === datum + '/' + zone}
+                onChange={e => setConfirmedCRS(
+                  e.target.checked ? datum + '/' + zone : ''
+                )}
+              />
+
+              <span>
+                Confirmo que este sistema corresponde a las
+                coordenadas originales de todo el proyecto.
+              </span>
+
+            </label>
+
+            {confirmedCRS !== datum + '/' + zone && (
+              <p className="mt-3 text-sm text-amber-300">
+                Confirme el datum y huso antes de generar.
+              </p>
+            )}
+
+          </div>
+
+          <p className="mt-4 text-sm text-zinc-300">
+            Corregir el datum o huso conserva los valores Este y Norte.
+            No realiza una transformacion de coordenadas.
+          </p>
+
+        </section>
+
+        <WorkspaceShell
+          name={name}
+          datum={datum}
+          zone={zone}
+          hectares={result?.hectares ?? null}
+          perimeter={result?.perimeter ?? null}
+          vertices={result?.vertices.length ?? drawable.length}
+          claims={project?.geometry.claims.length ?? 0}
+          valid={validation.valid}
+          active={activeTab}
+          onActiveChange={tab => { setEntry(''); setActiveTab(tab) }}
+          generation={(<ProjectSyncPanel
+          generated={generatedProject}
+          current={generationCurrent}
+          canGenerate={Boolean(result) && Boolean(name.trim()) && concessionMode !== 'unknown' && confirmedCRS === datum + '/' + zone}
+          error={generationError || (!result ? 'Ingrese o importe coordenadas perimetrales válidas.' : !name.trim() ? 'Indique el nombre del proyecto.' : concessionMode === 'unknown' ? 'Seleccione el tipo de concesión en Geometría.' : confirmedCRS !== datum + '/' + zone ? 'Confirme el datum y huso en Sistema de coordenadas.' : '')}
+          onGenerate={handleGenerateProject}
+        />)}
+          generated={generationCurrent}
+          panels={{
+            project: (
+              <>
+        <div hidden={entry !== '' && entry !== 'ama'}>
+        <ProjectManager
+          name={name}
+          canSave={Boolean(result) && Boolean(name.trim())}
+          onNew={newProject}
+          onOpen={openProject}
+          onSave={buildProject}
+          onSaved={setProject}
+        />
+
+        </div>
+        <div hidden={entry !== '' && entry !== 'shape'}>
+        <SHPImport onImport={openProject} />
+        </div>
+
+        <div hidden={entry !== '' && entry !== 'document'}>
+        <SmartImport
+          onImport={(data: SmartImportData) => {
+            if (rows.some(row => row.east.trim() || row.north.trim()) || project || specialPoints.length > 0) {
+              if (!window.confirm('La importación reemplazará el proyecto y sus capas. ¿Continuar?')) return false
+            }
+            const base = createProject()
+            const input: MiningProject = {
+              ...base,
+              metadata: { ...base.metadata, name: data.name, concessionType: data.mode === 'exploration' ? 'exploration' : 'exploitation', declaredHectares: data.declaredHectares },
+              classification: { ...createClassification(), mode: data.mode },
+              crs: { datum: data.datum, zone: data.zone },
+              geometry: { perimeter: analyzePolygon(data.vertices.map(p => ({ name: p.name, east: Number(p.east), north: Number(p.north) }))).vertices, points: data.points, claims: [] },
+              sources: [{ name: data.source, importedAt: new Date().toISOString() }],
+            }
+            try {
+              const generated = generateProject(input)
+              openProject(input)
+              setConfirmedCRS(data.datum + '/' + data.zone)
+              setDraftBase(input)
+              setGeneratedProject(generated)
+              setEntry('')
+              requestAnimationFrame(() => document.getElementById('ama-results')?.scrollIntoView({ block: 'start' }))
+              return true
+            } catch (error) {
+              setGenerationError(error instanceof Error ? error.message : 'No fue posible generar el proyecto.')
+              window.alert(error instanceof Error ? error.message : 'No fue posible generar el proyecto.')
+              return false
+            }
+          }}
+        />
+        </div>
+              </>
+            ),
+
+            geometry: (
+              <>
         <div className="flex flex-wrap gap-3 my-6">
           <button className={buttonClass} onClick={loadRectangle}>
             Ejemplo PVARAS 1
@@ -554,68 +839,7 @@ export default function PolygonStudio() {
             Exportar CSV
           </button>
         </div>
-
-        <ProjectManager
-          name={name}
-          canSave={Boolean(result) && Boolean(name.trim())}
-          onNew={newProject}
-          onOpen={openProject}
-          onSave={buildProject}
-          onSaved={setProject}
-        />
-
-        <SHPImport onImport={openProject} />
-
-        <SmartImport
-          onImport={(vertices, importedDatum, importedZone) => {
-            if (specialPoints.length > 0) {
-              if (!window.confirm(
-                'La importacion eliminara los puntos especiales actuales. Continuar?'
-              )) return
-            }
-
-            clearLayers()
-            setRows(vertices)
-            setDatum(importedDatum)
-            setZone(importedZone)
-            setName('Proyecto importado')
-          }}
-        />
-
-        <LayerManager
-          key={layerRevision}
-          points={specialPoints}
-          onChange={setSpecialPoints}
-          visibleKinds={visibleKinds}
-          onVisibilityChange={setVisibleKinds}
-        />
-
-        <ClaimsManager
-          onApply={applyClaimGrid}
-        />
-
-        <IrregularClaimsManager
-          onApply={applyClaimGrid}
-        />
-
-        <RegulatoryPanel
-          vertices={result?.vertices ?? points}
-          claims={project?.geometry.claims ?? []}
-          mode={concessionMode}
-          onModeChange={setConcessionMode}
-        />
-
-        <GeoMap
-          canDisplay={Boolean(result) && Boolean(name.trim())}
-          getProject={buildProject}
-        />
-
-        <SHPStudio
-          canExport={Boolean(result) && Boolean(name.trim())}
-          getProject={buildProject}
-        />
-
-        <div className="grid xl:grid-cols-[480px_minmax(0,1fr)] gap-6">
+        <div className="grid 2xl:grid-cols-[minmax(520px,1fr)_minmax(0,1fr)] gap-6">
 
           <aside className="rounded-2xl border border-zinc-800 bg-[#121212] p-5">
 
@@ -629,63 +853,14 @@ export default function PolygonStudio() {
               onChange={e => setName(e.target.value)}
             />
 
-            <div className="grid grid-cols-2 gap-3 mt-4">
-              <label className="text-sm text-zinc-400">
-                Datum
-                <select
-                  className={inputClass}
-                  value={datum}
-                  onChange={e => {
-                    if (!window.confirm(
-                      'Cambiar el datum solo modifica su identificacion. No transforma las coordenadas. Continuar?'
-                    )) return
-                    if (
-                      specialPoints.length > 0 ||
-                      (project?.geometry.claims.length ?? 0) > 0
-                    ) {
-                      window.alert(
-                        'No se puede cambiar el datum mientras existan capas especiales o pertenencias.'
-                      )
-                      return
-                    }
-
-                    setDatum(e.target.value)
-                  }}
-                >
-                  <option>PSAD56</option>
-                  <option>WGS84</option>
-                  <option>SAD69</option>
-                </select>
-              </label>
-
-              <label className="text-sm text-zinc-400">
-                Huso
-                <select
-                  className={inputClass}
-                  value={zone}
-                  onChange={e => {
-                    if (!window.confirm(
-                      'Cambiar el huso solo modifica su identificacion. No transforma las coordenadas. Continuar?'
-                    )) return
-                    if (
-                      specialPoints.length > 0 ||
-                      (project?.geometry.claims.length ?? 0) > 0
-                    ) {
-                      window.alert(
-                        'No se puede cambiar el huso mientras existan capas especiales o pertenencias.'
-                      )
-                      return
-                    }
-
-                    setZone(e.target.value)
-                  }}
-                >
-                  <option>18S</option>
-                  <option>19S</option>
-                </select>
-              </label>
-            </div>
-
+            <label className="mt-4 block text-base text-zinc-300">Tipo de concesión
+              <select className={inputClass} value={concessionMode} onChange={e => setConcessionMode(e.target.value as ConcessionMode)}>
+                <option value="unknown">Seleccione el tipo</option>
+                <option value="exploration">Exploración</option>
+                <option value="exploitation-single">Explotación individual</option>
+                <option value="exploitation-group">Grupo de explotación</option>
+              </select>
+            </label>
             <h2 className="text-[#D4A017] font-bold mt-8 mb-4">
               Vértices perimetrales
             </h2>
@@ -696,7 +871,7 @@ export default function PolygonStudio() {
             </p>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-xs">
+              <table className="w-full text-sm">
                 <thead className="text-zinc-400">
                   <tr>
                     <th className="text-left pb-3">Punto</th>
@@ -1009,6 +1184,103 @@ export default function PolygonStudio() {
 
           </section>
         </div>
+              </>
+            ),
+
+            claims: (
+              <>
+        <div hidden={entry !== '' && entry !== 'regular'}>
+        <ClaimsManager
+          onApply={applyClaimGrid}
+        />
+
+        </div>
+        <div hidden={entry !== '' && entry !== 'irregular'}>
+        <IrregularClaimsManager
+          onApply={applyClaimGrid}
+        />
+        </div>
+              </>
+            ),
+
+            layers: (
+              <>
+        <LayerManager
+          key={layerRevision}
+          points={specialPoints}
+          onChange={setSpecialPoints}
+          visibleKinds={visibleKinds}
+          onVisibilityChange={setVisibleKinds}
+        />
+              </>
+            ),
+
+            regulatory: (
+              <>
+        <RegulatoryPanel
+          vertices={result?.vertices ?? points}
+          claims={project?.geometry.claims ?? []}
+          mode={concessionMode}
+          onModeChange={setConcessionMode}
+        />
+              </>
+            ),
+
+            integrity: (
+              <ProjectIntegrityView
+                generated={generatedProject}
+                current={generationCurrent}
+              />
+            ),
+
+            map: (
+              <>
+        <GeoMap
+          canDisplay={generationCurrent}
+          getProject={buildProject}
+          generated={generatedProject}
+          current={generationCurrent}
+        />
+              </>
+            ),
+
+            cad: (
+              <MoriCadBridge
+                generated={generatedProject}
+                current={generationCurrent}
+              />
+            ),
+
+            plans: (
+              <ProfessionalPlanStudio
+                generated={generatedProject}
+                current={generationCurrent}
+              />
+            ),
+
+            export: (
+              <>
+        <SHPStudio
+          canExport={
+            generationCurrent &&
+            generatedProject?.shapefile.status === 'ready'
+          }
+          getProject={buildProject}
+          generated={generatedProject}
+          current={generationCurrent}
+        />
+                <button
+                  type="button"
+                  disabled={!result}
+                  onClick={exportCSV}
+                  className={buttonClass}
+                >
+                  Exportar coordenadas CSV
+                </button>
+              </>
+            ),
+          }}
+        />
       </div>
     </main>
   )

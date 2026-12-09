@@ -92,5 +92,187 @@ $('open').onclick=()=>$('file').click();$('file').onchange=async e=>{
 $('new').onclick=()=>{if(entities.length&&!confirm('¿Crear un nuevo plano? Puedes guardar el actual antes.'))return;checkpoint();entities=[];attachments=[];listAttachments();selected=null;poly=[];$('project').value='Nuevo proyecto minero';fit()};
 function fmt(n){return Number(n.toFixed(6))}function xml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]))}function svgText(){let pts=[];entities.forEach(e=>{if(e.points)pts.push(...e.points);else if(e.type==='circle'){let r=Math.hypot(e.a.x-e.b.x,e.a.y-e.b.y);pts.push({x:e.a.x-r,y:e.a.y-r},{x:e.a.x+r,y:e.a.y+r})}else if(e.type==='text')pts.push(e.a,{x:e.a.x+(e.text||'').length*(e.height||2.5)*0.7,y:e.a.y+(e.height||2.5)});else pts.push(e.a,e.b)});if(!pts.length)pts=[{x:0,y:0},{x:100,y:100}];const x0=Math.min(...pts.map(p=>p.x))-10,x1=Math.max(...pts.map(p=>p.x))+10,y0=Math.min(...pts.map(p=>p.y))-10,y1=Math.max(...pts.map(p=>p.y))+10;let out=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${fmt(x0)} ${fmt(-y1)} ${fmt(x1-x0)} ${fmt(y1-y0)}" fill="none" stroke-width="0.7" aria-label="${xml($('project').value)}">`;entities.forEach(e=>{const l=layers.find(l=>l.id===e.layer);if(l&&!l.visible)return;let col=l?.color||'#fff',at=`stroke="${col}"`;if(e.type==='line')out+=`<line x1="${fmt(e.a.x)}" y1="${fmt(-e.a.y)}" x2="${fmt(e.b.x)}" y2="${fmt(-e.b.y)}" ${at}/>`;if(e.type==='rect')out+=`<rect x="${fmt(Math.min(e.a.x,e.b.x))}" y="${fmt(-Math.max(e.a.y,e.b.y))}" width="${fmt(Math.abs(e.a.x-e.b.x))}" height="${fmt(Math.abs(e.a.y-e.b.y))}" ${at}/>`;if(e.type==='circle')out+=`<circle cx="${fmt(e.a.x)}" cy="${fmt(-e.a.y)}" r="${fmt(Math.hypot(e.a.x-e.b.x,e.a.y-e.b.y))}" ${at}/>`;if(e.type==='text')out+=`<text x="${fmt(e.a.x)}" y="${fmt(-e.a.y)}" fill="${col}" stroke="none" font-family="Arial,sans-serif" font-size="${fmt(e.height||2.5)}" transform="rotate(${fmt(-(e.rotation||0))} ${fmt(e.a.x)} ${fmt(-e.a.y)})">${xml(e.text||'')}</text>`;if(e.type==='polyline')out+=`<polyline points="${e.points.map(p=>fmt(p.x)+','+fmt(-p.y)).join(' ')}" ${at}/>`});return out+'</svg>'}$('svg').onclick=()=>{download(name()+'.svg',svgText(),'image/svg+xml');toast('SVG exportado')};
 function dxfText(){let s=['0','SECTION','2','HEADER','9','$ACADVER','1','AC1009','0','ENDSEC','0','SECTION','2','TABLES','0','ENDSEC','0','SECTION','2','ENTITIES'];const push=(...v)=>s.push(...v.map(String));const pt=(x,y)=>push('10',fmt(x),'20',fmt(y),'30',0);entities.forEach(e=>{const l=layers.find(l=>l.id===e.layer),name=(l?.name||'0').replace(/[^\w\- ]/g,'_');if(e.type==='line'){push('0','LINE','8',name);pt(e.a.x,e.a.y);push('11',fmt(e.b.x),'21',fmt(e.b.y),'31',0)}else if(e.type==='text'){push('0','TEXT','8',name);pt(e.a.x,e.a.y);push('40',fmt(e.height||2.5),'1',e.text||'','50',fmt(e.rotation||0))}else if(e.type==='circle'){push('0','CIRCLE','8',name);pt(e.a.x,e.a.y);push('40',fmt(Math.hypot(e.a.x-e.b.x,e.a.y-e.b.y)))}else {let pts=e.type==='rect'?[e.a,{x:e.b.x,y:e.a.y},e.b,{x:e.a.x,y:e.b.y}]:e.points;push('0','POLYLINE','8',name,'66',1,'70',e.type==='rect'?1:0);pt(0,0);pts.forEach(p=>{push('0','VERTEX','8',name);pt(p.x,p.y)});push('0','SEQEND')}});push('0','ENDSEC','0','EOF');return s.join('\r\n')+'\r\n'}$('dxf').onclick=()=>{download(name()+'.dxf',dxfText(),'application/dxf');toast('DXF básico exportado')};$('png').onclick=()=>{const a=document.createElement('a');a.download=name()+'.png';a.href=canvas.toDataURL('image/png');a.click();toast('PNG exportado')};
-setTool('select');})();
+function receiveAMAProject(event) {
+  if (event.origin !== window.location.origin) return;
+  if (event.source !== window.parent) return;
+
+  const message = event.data;
+
+  if (!message || message.type !== 'AMA_CAD_LOAD') return;
+
+  try {
+    const p = message.project;
+
+    if (!p || !Array.isArray(p.geometry?.perimeter)) {
+      throw Error('Proyecto AMA no valido');
+    }
+
+    const perimeter = p.geometry.perimeter;
+    const claims = p.geometry.claims || [];
+    const points = p.geometry.points || [];
+
+    if (perimeter.length < 3 || claims.length > 1000) {
+      throw Error('Geometria fuera de limites');
+    }
+
+    const xy = v => {
+      if (!Number.isFinite(v.east) ||
+          !Number.isFinite(v.north)) {
+        throw Error('Coordenada no valida');
+      }
+
+      return {x:v.east,y:v.north};
+    };
+
+    const nextLayers = [
+      {id:'perimeter',name:'PERIMETRO',color:'#e6bc6f',visible:true},
+      {id:'claims',name:'PERTENENCIAS',color:'#63d4ff',visible:true},
+      {id:'vertices',name:'VERTICES',color:'#ffffff',visible:true},
+      {id:'points',name:'PUNTOS ESPECIALES',color:'#67d391',visible:true},
+      {id:'labels',name:'ROTULOS',color:'#c4cbd5',visible:true}
+    ];
+
+    const nextEntities = [];
+    let sequence = 1;
+
+    function add(entity) {
+      nextEntities.push({...entity,id:sequence++});
+    }
+
+    const ring = perimeter.map(xy);
+
+    const width =
+      Math.max(...ring.map(v=>v.x)) -
+      Math.min(...ring.map(v=>v.x));
+
+    const height =
+      Math.max(...ring.map(v=>v.y)) -
+      Math.min(...ring.map(v=>v.y));
+
+    const labelHeight =
+      Math.max(1,Math.max(width,height)/65);
+
+    const markerSize = labelHeight/4;
+
+    function polygon(vertices,layer) {
+      const pts = vertices.map(xy);
+
+      if (pts.length < 3) {
+        throw Error('Poligono incompleto');
+      }
+
+      add({
+        type:'polyline',
+        points:[...pts,{...pts[0]}],
+        layer
+      });
+    }
+
+    function label(v,text,layer) {
+      add({
+        type:'text',
+        a:v,
+        text:String(text).slice(0,150),
+        height:labelHeight,
+        rotation:0,
+        layer
+      });
+    }
+
+    function marker(v,layer) {
+      add({
+        type:'circle',
+        a:v,
+        b:{x:v.x+markerSize,y:v.y},
+        layer
+      });
+    }
+
+    claims.forEach(claim => {
+      polygon(claim.vertices,'claims');
+
+      const pts = claim.vertices.map(xy);
+
+      label({
+        x:pts.reduce((s,v)=>s+v.x,0)/pts.length,
+        y:pts.reduce((s,v)=>s+v.y,0)/pts.length
+      },claim.name,'labels');
+    });
+
+    polygon(perimeter,'perimeter');
+
+    perimeter.forEach(v => {
+      const q = xy(v);
+      marker(q,'vertices');
+
+      label({
+        x:q.x+labelHeight/2,
+        y:q.y+labelHeight/2
+      },v.name,'vertices');
+    });
+
+    points.forEach(v => {
+      const q = xy(v);
+      marker(q,'points');
+
+      label({
+        x:q.x+labelHeight/2,
+        y:q.y+labelHeight/2
+      },v.name,'points');
+    });
+
+    entities = nextEntities;
+    layers = nextLayers;
+    activeLayer = 'perimeter';
+    nextId = sequence;
+    selected = null;
+    draft = null;
+    drag = null;
+    poly = [];
+    history = [];
+    future = [];
+    attachments = [];
+
+    $('project').value = p.metadata.name;
+    $('unit').value = 'm';
+    $('color').value = '#e6bc6f';
+
+    $('viewMode').textContent =
+      p.crs.datum + ' / UTM ' + p.crs.zone + ' / m';
+
+    renderLayers();
+    listAttachments();
+    setTool('select');
+    fit();
+
+    toast('Proyecto AMA sincronizado');
+
+    window.parent.postMessage({
+      type:'AMA_CAD_LOADED',
+      revision:message.revision,
+      count:entities.length
+    },window.location.origin);
+
+  } catch(error) {
+
+    window.parent.postMessage({
+      type:'AMA_CAD_ERROR',
+      revision:message.revision,
+      error:error.message
+    },window.location.origin);
+
+  }
+}
+
+window.addEventListener('message',receiveAMAProject);
+
+setTool('select');
+
+if(window.parent !== window) {
+  window.parent.postMessage({
+    type:'AMA_CAD_READY'
+  },window.location.origin);
+}
+
+})();
 </script></body></html>

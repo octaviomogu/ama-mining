@@ -1,3 +1,4 @@
+import { inspectProjectIntegrity } from '../integrity-engine'
 import JSZip from 'jszip'
 
 import type {
@@ -406,8 +407,47 @@ function validateBinary(
 
 export async function exportProjectSHP(
   project: MiningProject,
-  selectedIds: string[]
+  selectedIds: string[],
+  beforeDownload?: () => void
 ) {
+
+  const integrity = inspectProjectIntegrity(project)
+
+  if (!integrity.valid) {
+    throw new Error(
+      'Exportacion bloqueada: ' +
+      integrity.issues.map(issue => issue.message).join(' | ')
+    )
+  }
+
+  const mode = project.classification?.mode ?? 'unknown'
+
+  if (mode === 'unknown') {
+    throw new Error(
+      'Debe definir el tipo de concesion.'
+    )
+  }
+
+  if (
+    mode === 'exploitation-group' &&
+    project.geometry.claims.length < 2
+  ) {
+    throw new Error(
+      'El grupo requiere sus pertenencias individuales.'
+    )
+  }
+
+  if (
+    (mode === 'exploration' &&
+      project.metadata.concessionType !== 'exploration') ||
+    (mode !== 'exploration' &&
+      project.metadata.concessionType !== 'exploitation')
+  ) {
+    throw new Error(
+      'Clasificacion minera inconsistente.'
+    )
+  }
+
   const imported = await import('@mapbox/shp-write')
 
   const writer = (
@@ -517,6 +557,7 @@ export async function exportProjectSHP(
     },
   })
 
+  beforeDownload?.()
   const url = URL.createObjectURL(blob)
 
   const link = document.createElement('a')

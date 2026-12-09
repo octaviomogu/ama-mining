@@ -5,6 +5,7 @@ import MiningIntelligence from './MiningIntelligence'
 import {
   classifyPoint,
   pointLabels,
+  detectMiningMetadata,
 } from '../lib/smart-import/mining-intelligence'
 
 import {
@@ -19,18 +20,30 @@ import type {
   ImportedVertex,
 } from '../lib/smart-import'
 
+import { validatePolygon } from '../lib/geo-engine/validation'
+import { analyzePolygon } from '../lib/geo-engine/polygon'
+import type { ProjectPoint, MiningProject } from '../lib/project-engine'
+import type { ConcessionMode } from '../lib/regulatory-engine'
+
+export type SmartImportData = {
+  vertices: ImportedVertex[]
+  points: ProjectPoint[]
+  datum: MiningProject['crs']['datum']
+  zone: MiningProject['crs']['zone']
+  name: string
+  mode: ConcessionMode
+  source: string
+  declaredHectares: number | null
+}
+
 type Props = {
-  onImport: (
-    rows: ImportedVertex[],
-    datum: string,
-    zone: string
-  ) => void
+  onImport: (data: SmartImportData) => boolean
 }
 
 type Convention = 'auto' | 'cl' | 'international'
 
 const field =
-  'w-full rounded-lg border border-zinc-700 bg-[#080808] px-3 py-2 text-sm text-white'
+  'w-full rounded-lg border border-zinc-700 bg-[#080808] px-3 py-3 text-base text-white'
 
 const button =
   'rounded-lg bg-[#D4A017] px-5 py-3 font-bold text-black disabled:opacity-30'
@@ -40,6 +53,8 @@ export default function SmartImport({ onImport }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [source, setSource] = useState('')
+  const [projectName, setProjectName] = useState('')
+  const [mode, setMode] = useState<ConcessionMode>('unknown')
   const [tables, setTables] = useState<DocumentTable[]>([])
   const [selected, setSelected] = useState(0)
   const [paste, setPaste] = useState('')
@@ -91,8 +106,10 @@ export default function SmartImport({ onImport }: Props) {
     }
 
     setTables(collection)
-    setDatum('')
-    setZone('')
+    const metadata = detectMiningMetadata(collection)
+    setDatum(metadata.datum ?? '')
+    setZone(metadata.zone ?? '')
+    setMode(metadata.concessionType === 'Exploracion' ? 'exploration' : 'unknown')
     setConvention('auto')
 
     selectTable(collection, 0)
@@ -106,6 +123,7 @@ export default function SmartImport({ onImport }: Props) {
     setTables([])
     setConfirmed(false)
     setSource(file.name)
+    setProjectName(file.name.replace(/\.[^.]+$/, ''))
 
     try {
       loadTables(await readDocument(file))
@@ -160,10 +178,20 @@ export default function SmartImport({ onImport }: Props) {
 
   const validCount = selectedPoints.filter(p => p.valid).length
 
-  const specialSelected = selectedPoints.some(p => {
-    const type = classifyPoint(p.name)
-    return type !== 'vertex' && type !== 'unknown'
-  })
+  const vertices = selectedPoints.filter(p => ['vertex', 'unknown'].includes(classifyPoint(p.name)))
+  const special = selectedPoints.filter(p => !['vertex', 'unknown'].includes(classifyPoint(p.name)))
+  const geometry = vertices.map(p => ({ name: p.name, east: Number(p.east), north: Number(p.north) }))
+  const validation = validatePolygon(geometry)
+  const metrics = validation.valid && vertices.every(p => p.valid) ? analyzePolygon(geometry) : null
+  const metadata = detectMiningMetadata(tables)
+  const missing = [
+    !projectName.trim() && 'Indique el nombre del proyecto.',
+    mode === 'unknown' && 'Seleccione el tipo de concesión.',
+    (!datum || !zone) && 'Seleccione datum y huso.',
+    !metrics && 'Revise los vértices perimetrales en ajustes avanzados.',
+    validCount !== selectedPoints.length && 'Hay filas seleccionadas con coordenadas inválidas.',
+    !confirmed && 'Confirme los datos antes de generar.',
+  ].filter(Boolean)
 
   const canImport =
     !busy &&
@@ -176,21 +204,24 @@ export default function SmartImport({ onImport }: Props) {
     start >= 0 &&
     end <= rows.length &&
     end > start &&
-    selectedPoints.length >= 3 &&
-    validCount === selectedPoints.length && !specialSelected
+    vertices.length >= 3 &&
+    Boolean(metrics) && Boolean(projectName.trim()) && mode !== 'unknown' &&
+    validCount === selectedPoints.length
 
   function applyImport() {
     if (!canImport) return
 
-    onImport(
-      selectedPoints.map(p => ({
-        name: p.name,
-        east: p.east,
-        north: p.north,
+    const accepted = onImport({
+      vertices: vertices.map(({ name, east, north }) => ({ name, east, north })),
+      points: special.map(p => ({
+        id: crypto.randomUUID(), name: p.name, east: Number(p.east), north: Number(p.north),
+        kind: classifyPoint(p.name) as ProjectPoint['kind'], description: 'Importado desde ' + source,
       })),
-      datum,
-      zone
-    )
+      datum: datum as MiningProject['crs']['datum'],
+      zone: zone as MiningProject['crs']['zone'],
+      name: projectName.trim(), mode, source, declaredHectares: metadata.declaredHectares,
+    })
+    if (!accepted) return
 
     setConfirmed(false)
     setOpen(false)
@@ -281,6 +312,7 @@ export default function SmartImport({ onImport }: Props) {
               onClick={() => {
                 setError('')
                 setSource('Texto pegado')
+                setProjectName('')
 
                 loadTables([{
                   name: 'Texto pegado',
@@ -311,6 +343,20 @@ export default function SmartImport({ onImport }: Props) {
                 Documento: {source}
               </p>
 
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label>Nombre del proyecto<input className={field} value={projectName} onChange={e => { setProjectName(e.target.value); setConfirmed(false) }} /></label>
+                <label>Tipo de concesión<select className={field} value={mode} onChange={e => { setMode(e.target.value as ConcessionMode); setConfirmed(false) }}>
+                  <option value="unknown">Seleccione el tipo</option><option value="exploration">Exploración</option><option value="exploitation-single">Explotación individual</option><option value="exploitation-group">Grupo de explotación</option>
+                </select></label>
+              </div>
+              <div className="rounded-xl border border-zinc-700 p-4 text-base">
+                <p>{vertices.length} vértices perimetrales · {special.length} puntos especiales</p>
+                {metrics && <p className="mt-2 text-[#D4A017]">{metrics.hectares.toLocaleString('es-CL')} ha · {metrics.perimeter.toLocaleString('es-CL')} m de perímetro</p>}
+                {metadata.warnings.map(w => <p key={w} className="mt-2 text-amber-300">{w}</p>)}
+                {mode === 'exploitation-group' && <p className="mt-2 text-amber-300">Las pertenencias interiores deben completarse antes de exportar Shapefiles.</p>}
+              </div>
+              <details className="rounded-xl border border-zinc-700 p-4 space-y-4">
+              <summary className="cursor-pointer text-lg text-[#D4A017]">Ajustes avanzados de lectura</summary>
               <label className="block text-sm">
                 Hoja, tabla o página
 
@@ -459,10 +505,11 @@ export default function SmartImport({ onImport }: Props) {
 
               </div>
 
+              </details>
               <div className="grid gap-3 sm:grid-cols-2">
 
                 <label className="text-sm">
-                  Datum confirmado
+                  Datum de origen
 
                   <select
                     className={field}
@@ -499,12 +546,12 @@ export default function SmartImport({ onImport }: Props) {
               </div>
 
               <h3 className="font-bold text-[#D4A017]">
-                Vista previa de vertices
+                Coordenadas reconocidas
               </h3>
 
               <div className="max-h-80 overflow-auto rounded-xl border border-zinc-700">
 
-                <table className="w-full text-sm">
+                <table className="w-full text-base">
 
                   <thead className="sticky top-0 bg-[#222222]">
                     <tr>
@@ -571,19 +618,17 @@ export default function SmartImport({ onImport }: Props) {
                   onChange={e => setConfirmed(e.target.checked)}
                 />
 
-                Confirmo que los puntos corresponden al perimetro,
-                estan en orden correcto y pertenecen al datum y
-                huso seleccionados. Se reemplazaran los vertices
-                actuales del proyecto.
+                Confirmo el orden de los vértices, la clasificación de los puntos y el datum y huso de todas las coordenadas seleccionadas.
 
               </label>
 
+              {missing.length > 0 && <div className="text-amber-300 text-base">{missing.map(message => <p key={String(message)}>{message}</p>)}</div>}
               <button
                 className={`${button} w-full`}
                 disabled={!canImport}
                 onClick={applyImport}
               >
-                Importar {validCount} vertices
+                Confirmar y generar proyecto
               </button>
 
               <p className="text-xs text-zinc-500">

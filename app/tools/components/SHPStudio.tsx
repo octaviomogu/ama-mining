@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect, useRef, useLayoutEffect } from 'react'
 
 import {
   Globe,
@@ -29,14 +29,20 @@ import {
   exportProjectSHP,
 } from '../lib/shp-engine/writer'
 
+import type { GeneratedProject } from '../lib/ama-core'
+
 type Props = {
   canExport: boolean
   getProject: () => MiningProject
+  generated?: GeneratedProject | null
+  current?: boolean
 }
 
 export default function SHPStudio({
   canExport,
   getProject,
+  generated,
+  current = false,
 }: Props) {
 
   const [project, setProject] =
@@ -53,6 +59,53 @@ export default function SHPStudio({
   const [error, setError] = useState('')
 
   const [message, setMessage] = useState('')
+
+  const synchronized = generated !== undefined
+
+  const revisionRef = useRef({
+    id: generated?.id,
+    current,
+    canExport,
+  })
+
+  useLayoutEffect(() => {
+    revisionRef.current = {
+      id: generated?.id,
+      current,
+      canExport,
+    }
+
+    return () => {
+      revisionRef.current = {
+        id: undefined,
+        current: false,
+        canExport: false,
+      }
+    }
+  }, [generated, current, canExport])
+
+  useEffect(() => {
+    if (!synchronized) return
+
+    setError('')
+    setMessage('')
+    setProject(null)
+    setLayers([])
+    setSelected([])
+
+    if (!generated || !current) return
+
+    if (generated.shapefile.status === 'error') {
+      setError(generated.shapefile.error)
+      return
+    }
+
+    setProject(generated.project)
+    setLayers(generated.shapefile.data)
+    setSelected(
+      generated.shapefile.data.map(layer => layer.id)
+    )
+  }, [generated, current, synchronized])
 
   const selectedLayers = layers.filter(
     layer => selected.includes(layer.id)
@@ -92,35 +145,64 @@ export default function SHPStudio({
   }
 
   async function downloadZIP() {
-    if (!project || !selected.length) return
+    if (
+      !project ||
+      !selected.length ||
+      !canExport ||
+      busy ||
+      (synchronized && (
+        !current ||
+        !generated ||
+        generated.shapefile.status !== 'ready' ||
+        project !== generated.project
+      ))
+    ) return
 
     setBusy(true)
     setError('')
     setMessage('')
 
     try {
-      const current = getProject()
+      const revisionId = generated?.id
 
-      const fingerprint = (
-        item: MiningProject
-      ) => JSON.stringify({
-        metadata: item.metadata,
-        crs: item.crs,
-        geometry: item.geometry,
-      })
+      const exportInput = synchronized
+        ? project
+        : getProject()
 
-      if (
-        fingerprint(current) !==
-        fingerprint(project)
-      ) {
-        throw new Error(
-          'El proyecto cambio. Vuelva a preparar las capas.'
-        )
+      if (!synchronized) {
+        const fingerprint = (item: MiningProject) =>
+          JSON.stringify({
+            metadata: item.metadata,
+            classification: item.classification,
+            crs: item.crs,
+            geometry: item.geometry,
+          })
+
+        if (fingerprint(exportInput) !== fingerprint(project)) {
+          throw new Error(
+            'El proyecto cambio. Vuelva a preparar las capas.'
+          )
+        }
       }
 
       const result = await exportProjectSHP(
-        current,
-        selected
+        exportInput,
+        selected,
+        synchronized
+          ? () => {
+              const latest = revisionRef.current
+
+              if (
+                latest.id !== revisionId ||
+                !latest.current ||
+                !latest.canExport
+              ) {
+                throw new Error(
+                  'La revision cambio durante la exportacion.'
+                )
+              }
+            }
+          : undefined
       )
 
       setMessage(
@@ -172,6 +254,7 @@ export default function SHPStudio({
 
         </div>
 
+        {!synchronized && (
         <button
           type="button"
           disabled={!canExport || busy}
@@ -180,10 +263,25 @@ export default function SHPStudio({
         >
           Preparar capas SHP
         </button>
+        )}
 
       </div>
 
-      {project && (
+      {synchronized && (
+        <div className="mt-4 rounded-lg border border-zinc-800 bg-black p-3 text-sm">
+          {!generated || !current
+            ? 'Genere o actualice el proyecto integral.'
+            : generated.shapefile.status === 'error'
+              ? 'Exportacion bloqueada. Revise las observaciones.'
+              : 'Capas sincronizadas / ' + generated.id.slice(0, 8)}
+        </div>
+      )}
+
+      {project && (!synchronized || (
+        current &&
+        generated?.shapefile.status === 'ready' &&
+        project === generated.project
+      )) && (
         <div className="mt-6 space-y-5">
 
           <div className="grid gap-3 sm:grid-cols-3">

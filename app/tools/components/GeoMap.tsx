@@ -31,24 +31,42 @@ import {
 
 import 'leaflet/dist/leaflet.css'
 
+import type { GeneratedProject } from '../lib/ama-core'
+
 type Props = {
   canDisplay: boolean
   getProject: () => MiningProject
+  generated?: GeneratedProject | null
+  current?: boolean
 }
 
 export default function GeoMap({
   canDisplay,
   getProject,
+  generated,
+  current = false,
 }: Props) {
 
   const containerRef =
     useRef<HTMLDivElement>(null)
 
-  const [project, setProject] =
+  const [manualProject, setProject] =
     useState<MiningProject | null>(null)
 
-  const [operation, setOperation] =
+  const synchronized = generated !== undefined
+
+  const project = synchronized
+    ? current && generated?.map.status === 'ready'
+      ? generated.project
+      : null
+    : manualProject
+
+  const [manualOperation, setOperation] =
     useState<MapOperation>('standard')
+
+  const operation = synchronized
+    ? generated?.mapOperation ?? 'standard'
+    : manualOperation
 
   const [error, setError] =
     useState('')
@@ -92,10 +110,10 @@ export default function GeoMap({
 
         if (disposed) return
 
-        const data = projectToMap(
-          project!,
-          operation
-        )
+        const data =
+          synchronized && generated?.map.status === 'ready'
+            ? generated.map.data
+            : projectToMap(project!, operation)
 
         const map = L.map(element, {
           zoomControl: true,
@@ -491,9 +509,25 @@ export default function GeoMap({
             .openOn(map)
         })
 
+        let needsFit = true
+
         const observer =
           new ResizeObserver(() => {
-            map.invalidateSize()
+            if (
+              element.clientWidth > 0 &&
+              element.clientHeight > 0
+            ) {
+              map.invalidateSize()
+              if (bounds.isValid() && needsFit) {
+                map.fitBounds(bounds, {
+                  padding: [45, 45],
+                  maxZoom: 17,
+                })
+                needsFit = false
+              }
+            } else {
+              needsFit = true
+            }
           })
 
         observer.observe(element)
@@ -529,7 +563,7 @@ export default function GeoMap({
       cleanup?.()
     }
 
-  }, [project, operation])
+  }, [project, operation, generated, synchronized])
 
   return (
     <section className="my-6 rounded-2xl border border-[#D4A017]/40 bg-[#121212] p-5">
@@ -559,6 +593,7 @@ export default function GeoMap({
 
         </div>
 
+        {!synchronized && (
         <button
           type="button"
           disabled={!canDisplay}
@@ -573,8 +608,20 @@ export default function GeoMap({
             ? 'Actualizar mapa'
             : 'Geolocalizar proyecto'}
         </button>
+        )}
 
       </div>
+
+      {synchronized && (
+        <div className="mt-4 rounded-lg border border-zinc-800 bg-black p-3 text-sm">
+          {!generated || !current
+            ? 'Genere o actualice el proyecto integral.'
+            : generated.map.status === 'error'
+              ? generated.map.error
+              : 'Mapa sincronizado con AMA Core / ' +
+                generated.id.slice(0, 8)}
+        </div>
+      )}
 
       {project && (
         <div className="mt-5 space-y-4">
@@ -621,6 +668,7 @@ export default function GeoMap({
               </label>
 
               <select
+                disabled={synchronized}
                 value={operation}
                 onChange={event =>
                   setOperation(
