@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
+import CloudProjectManager from './CloudProjectManager'
 import { FilePlus, FolderOpen, Save } from 'lucide-react'
 
 import {
@@ -107,6 +108,7 @@ export default function ProjectManager({
 
   return (
     <section className="my-6 rounded-2xl border border-zinc-800 bg-[#121212] p-5">
+      <CloudProjectManager canSave={canSave} onSave={onSave} onOpen={onOpen} />
 
       <div className="flex flex-wrap items-center justify-between gap-5">
 
