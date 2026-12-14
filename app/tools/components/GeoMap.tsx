@@ -330,7 +330,7 @@ export default function GeoMap({
           position: 'bottomleft',
         }).addTo(map)
 
-        const disposeCadastre = installCadastreOverlay(L, map)
+        const disposeCadastre = installCadastreOverlay(L, map, project!, operation, coordinates)
         cleanup = () => { disposeCadastre(); map.remove() }
 
         const bounds =

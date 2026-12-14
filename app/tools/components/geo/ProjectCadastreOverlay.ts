@@ -1,7 +1,13 @@
 import type * as Leaflet from 'leaflet'
 import type { FeatureCollection, Geometry } from 'geojson'
 
-export function installCadastreOverlay(L: typeof Leaflet, map: Leaflet.Map) {
+import type { MiningProject } from '../../lib/project-engine'
+import type { MapOperation } from '../../lib/map-engine/projection'
+import { analyzeCadastre } from './SpatialEngine'
+
+export function installCadastreOverlay(L: typeof Leaflet, map: Leaflet.Map, project: MiningProject, operation: MapOperation, coordinates: Leaflet.LatLng[]) {
+  let intersection: Leaflet.GeoJSON | undefined
+  let snapshot: FeatureCollection<Geometry> | undefined
   let request: AbortController | undefined
   let overlay: Leaflet.GeoJSON | undefined
   let disposed = false
@@ -45,7 +51,32 @@ export function installCadastreOverlay(L: typeof Leaflet, map: Leaflet.Map) {
   const note = document.createElement('div')
   note.textContent='Azul: exploración · Verde: explotación · Gris: eliminada · Discontinua: en trámite. Referencial; no acredita disponibilidad jurídica.'
   panel.append(note)
-  function clear() { request?.abort(); overlay?.remove(); overlay=undefined; button.disabled=false }
+  const analyze = document.createElement('button')
+  analyze.type='button'; analyze.textContent='Analizar superposiciones'; analyze.disabled=true
+  analyze.style.cssText='display:block;width:100%;padding:8px;background:#222;color:white;margin-top:8px;'
+  const report=document.createElement('div')
+  report.style.cssText='max-height:150px;overflow:auto;overflow-wrap:anywhere;margin-top:6px;'
+  report.setAttribute('role','status')
+  panel.append(analyze,report)
+  const spatialPane=map.createPane('amaSpatial'); spatialPane.style.zIndex='410'; spatialPane.style.pointerEvents='none'
+  function resetAnalysis(){intersection?.remove();intersection=undefined;snapshot=undefined;analyze.disabled=true;report.replaceChildren()}
+  analyze.onclick=()=>{
+    if(!snapshot)return
+    intersection?.remove();intersection=undefined;report.replaceChildren()
+    try {
+      const result=analyzeCadastre(project,operation,snapshot)
+      const line=(s:string)=>{const d=document.createElement('div');d.textContent=s;report.append(d)}
+      const fmt=(n:number)=>n.toLocaleString('es-CL',{maximumFractionDigits:4})
+      line('Análisis preliminar · '+(result.approximate?'Datum histórico aproximado':'Superficie UTM de cuadrícula'))
+      line('Proyecto: '+fmt(result.total)+' ha')
+      line('Intersección única: '+fmt(result.covered)+' ha ('+fmt(result.percent)+'%)')
+      line('Sin intersección detectada: '+fmt(result.remaining)+' ha')
+      line('Constituidas y en trámite; eliminadas excluidas. No acredita disponibilidad jurídica.')
+      for(const row of result.rows)line(row.name+' | '+row.rol+' | '+row.owner+' | '+row.state+' | '+fmt(row.hectares)+' ha ('+fmt(row.percent)+'%)')
+      if(result.geometry.coordinates.length)intersection=L.geoJSON(result.geometry,{pane:'amaSpatial',interactive:false,style:{pane:'amaSpatial',color:'#ef4444',weight:2,fillOpacity:0.45}}).addTo(map)
+    }catch(e){report.textContent=e instanceof Error?e.message:'Error de análisis.'}
+  }
+  function clear() { resetAnalysis(); request?.abort(); overlay?.remove(); overlay=undefined; button.disabled=false }
   for(const input of [exploration,exploitation,constituted,pending,removed]) input.onchange=()=>{clear();status.textContent='Filtros modificados. Consulte nuevamente.'}
   visible.onchange=()=>{if(overlay){if(visible.checked)overlay.addTo(map);else overlay.remove()}}
   opacity.oninput=()=>overlay?.setStyle({opacity:Number(opacity.value)/100,fillOpacity:Number(opacity.value)/400})
@@ -72,13 +103,16 @@ export function installCadastreOverlay(L: typeof Leaflet, map: Leaflet.Map) {
         l.bindPopup(root)
       }})
       if(visible.checked)overlay.addTo(map)
+      const complete=!d.limited&&collection.features.length<100&&!d.collection?.properties?.exceededTransferLimit
+      if(complete&&types.length===2&&states.includes('CONSTITUIDA')&&states.includes('EN TRAMITE')&&coordinates.every(p=>b.contains(p))){snapshot=collection;analyze.disabled=false}
+      else report.textContent='Análisis bloqueado: consulte el perímetro completo, ambos tipos y estados activos, sin truncamiento.'
       status.textContent=collection.features.length+' registros del área consultada. '+(d.limited||collection.features.length>=100||d.collection?.properties?.exceededTransferLimit?'Posiblemente incompleto. ':'')+new Date(d.queriedAt).toLocaleString('es-CL')
     }catch(e){if(!disposed&&!c.signal.aborted){overlay?.remove();overlay=undefined;status.textContent=e instanceof Error?e.message:'Error de consulta'}}
     finally{if(!disposed&&!c.signal.aborted)button.disabled=false}
   }
   const Control=L.Control.extend({onAdd:()=>panel})
   const control=new Control({position:'bottomright'}).addTo(map)
-  const moved=()=>{if(overlay)status.textContent='Área modificada. Consulte nuevamente para actualizar.';if(request&&!overlay){clear();status.textContent='Área modificada. Consulte nuevamente.'}}
+  const moved=()=>{resetAnalysis();if(overlay)status.textContent='Área modificada. Consulte nuevamente para actualizar.';if(request&&!overlay){clear();status.textContent='Área modificada. Consulte nuevamente.'}}
   map.on('moveend',moved)
   return ()=>{disposed=true;clear();map.off('moveend',moved);control.remove()}
 }
