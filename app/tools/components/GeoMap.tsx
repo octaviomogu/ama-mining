@@ -30,6 +30,7 @@ import {
 } from '../lib/layer-engine'
 
 import 'leaflet/dist/leaflet.css'
+import { installCadastreOverlay } from './geo/ProjectCadastreOverlay'
 
 import type { GeneratedProject } from '../lib/ama-core'
 
@@ -329,6 +330,9 @@ export default function GeoMap({
           position: 'bottomleft',
         }).addTo(map)
 
+        const disposeCadastre = installCadastreOverlay(L, map)
+        cleanup = () => { disposeCadastre(); map.remove() }
+
         const bounds =
           L.latLngBounds(coordinates)
 
@@ -534,6 +538,7 @@ export default function GeoMap({
 
         cleanup = () => {
           observer.disconnect()
+          disposeCadastre()
           map.remove()
         }
 
@@ -579,7 +584,7 @@ export default function GeoMap({
 
           <div>
             <p className="text-xs tracking-[3px] text-[#D4A017]">
-              AMA / GEOSPATIAL INTELLIGENCE 0.2
+              AMA / GEOSPATIAL INTELLIGENCE 0.8.3
             </p>
 
             <h2 className="mt-2 text-2xl font-black">
