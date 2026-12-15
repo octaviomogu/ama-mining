@@ -31,6 +31,7 @@ import {
 
 import 'leaflet/dist/leaflet.css'
 import { installCadastreOverlay } from './geo/ProjectCadastreOverlay'
+import { installTerrain } from './geo/ProjectTerrain'
 
 import type { GeneratedProject } from '../lib/ama-core'
 
@@ -47,6 +48,8 @@ export default function GeoMap({
   generated,
   current = false,
 }: Props) {
+
+  const terrainRef = useRef<HTMLDivElement>(null)
 
   const containerRef =
     useRef<HTMLDivElement>(null)
@@ -332,6 +335,8 @@ export default function GeoMap({
 
         const disposeCadastre = installCadastreOverlay(L, map, project!, operation, coordinates)
         cleanup = () => { disposeCadastre(); map.remove() }
+        const disposeTerrain = terrainRef.current ? installTerrain(terrainRef.current, data, L, map) : () => {}
+        cleanup = () => { disposeTerrain(); disposeCadastre(); map.remove() }
 
         const bounds =
           L.latLngBounds(coordinates)
@@ -538,6 +543,7 @@ export default function GeoMap({
 
         cleanup = () => {
           observer.disconnect()
+          disposeTerrain()
           disposeCadastre()
           map.remove()
         }
@@ -704,6 +710,8 @@ export default function GeoMap({
             ref={containerRef}
             className="relative z-0 h-[540px] w-full overflow-hidden rounded-xl bg-zinc-900 fullscreen:h-screen fullscreen:rounded-none"
           />
+
+          <div ref={terrainRef} />
 
           <p className="text-xs text-zinc-400">
             {status}
