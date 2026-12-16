@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Generated local Cesium distribution
+/public/ama-cesium-1.148.1/
+/public/.ama-cesium-build-*/

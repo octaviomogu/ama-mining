@@ -6,12 +6,15 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "predev": "node scripts/prepare-cesium.mjs",
+    "prebuild": "node scripts/prepare-cesium.mjs"
   },
   "dependencies": {
     "@mapbox/shp-write": "^0.4.3",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.120.0",
+    "cesium": "1.148.1",
     "framer-motion": "^12.38.0",
     "geotiff": "3.0.5",
     "jspdf": "4.2.1",

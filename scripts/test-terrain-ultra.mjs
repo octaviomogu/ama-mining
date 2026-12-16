@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict'
+import { buildMeshTiles, meshHeight } from '../app/tools/components/geo/TerrainUltraMesh.ts'
+const tile=(values,width=2,height=2)=>({name:'test',width,height,lon:0,lat:0,dx:1,dy:-1,values})
+const pass=name=>console.log('PASS:',name)
+let m=buildMeshTiles([tile([0,10,20,30])])
+assert.deepEqual([...m[0].indices],[0,2,3,0,3,1]);pass('Winding and topology')
+assert.equal(meshHeight(m,.25,-.25),7.5)
+assert.equal(meshHeight(m,.25,-.75),17.5)
+assert.equal(meshHeight(m,1,-1),30);pass('Interpolated elevation')
+m=buildMeshTiles([tile([0,10,20,40])])
+assert.equal(meshHeight(m,.75,-.25),15)
+assert.equal(meshHeight(m,.25,-.75),20);pass('Nonplanar triangle interpolation')
+assert.equal(meshHeight(m,1.1,-.5),null);pass('No extrapolation')
+assert.equal(buildMeshTiles([tile([0,null,20,30])]).length,0);pass('NoData triangle excluded')
+const big=tile(Array(25).fill(20),5,5);big.values[6]=null
+m=buildMeshTiles([big],9)
+assert.ok(m[0].heights.length<=9)
+assert.equal(meshHeight(m,.5,-.5),null)
+assert.equal(meshHeight(m,3,-3),20);pass('Reduced mesh preserves holes')
+assert.throws(()=>buildMeshTiles([tile([1,2])]))
+assert.throws(()=>buildMeshTiles([{...tile([0,10,20,30]),dy:1}]));pass('Invalid grid rejected')
+assert.equal(meshHeight(buildMeshTiles([tile([-50,-50,-50,-50])]),.5,-.5),-50);pass('Negative elevation retained')
+console.log('AMA ULTRA MESH: 8/8 TESTS PASSED')
