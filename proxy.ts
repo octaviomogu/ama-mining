@@ -7,4 +7,4 @@ export async function proxy(request:NextRequest){
  response.headers.set('Cache-Control','private, no-store');
  return response;
 }
-export const config={matcher:['/ama/dashboard/:path*','/ama/organizations/:path*','/tools/plan-studio/polygon']};
+export const config={matcher:['/ama/dashboard/:path*','/ama/organizations/:path*','/ama/services/:path*','/tools/plan-studio/polygon']};
