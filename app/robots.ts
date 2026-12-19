@@ -1,12 +1,6 @@
-import { MetadataRoute } from 'next'
-
-export default function robots(): MetadataRoute.Robots {
-  return {
-    rules: {
-      userAgent: '*',
-      allow: '/',
-    },
-
-    sitemap: 'https://www.amamining.com/sitemap.xml',
-  }
+import type { MetadataRoute } from 'next'
+import { SITE } from './corporate/catalog'
+export default function robots():MetadataRoute.Robots {
+ // noindex must be crawlable. Actual private data continues to require auth/RLS.
+ return {rules:{userAgent:'*',allow:'/',disallow:['/api/','/ama/auth/']},sitemap:SITE+'/sitemap.xml'}
 }

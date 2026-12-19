@@ -1,4 +1,5 @@
 import { inspectProjectIntegrity } from '../integrity-engine'
+import { assertDesignerProject, isDesignerProject } from '../claim-designer/design'
 import JSZip from 'jszip'
 
 import type {
@@ -411,6 +412,8 @@ export async function exportProjectSHP(
   beforeDownload?: () => void
 ) {
 
+  const cartographicDraft = isDesignerProject(project)
+  if (cartographicDraft) assertDesignerProject(project)
   const integrity = inspectProjectIntegrity(project)
 
   if (!integrity.valid) {
@@ -527,6 +530,7 @@ export async function exportProjectSHP(
     },
 
     coordinateTransformation: false,
+    ...(cartographicDraft ? {designStatus:'PRELIMINARY_CARTOGRAPHIC_DESIGN',designSource:'AMA Claim Designer',historicalDatumTransformationApproximate:true} : {}),
 
     layers: layers.map(layer => ({
       name: layer.name,
@@ -541,7 +545,7 @@ export async function exportProjectSHP(
       'ASCII subset of UTF-8',
 
     disclaimer:
-      'Requires professional and regulatory validation.',
+      cartographicDraft ? 'Preliminary cartographic proposal only. Not an official mensura or a constituted concession. Requires professional and regulatory validation.' : 'Requires professional and regulatory validation.',
   }
 
   zip.file(
@@ -563,7 +567,7 @@ export async function exportProjectSHP(
   const link = document.createElement('a')
 
   link.href = url
-  link.download = `${projectName}_SHP.zip`
+  link.download = `${projectName}${cartographicDraft ? '_BORRADOR' : ''}_SHP.zip`
 
   link.click()
 
@@ -573,7 +577,7 @@ export async function exportProjectSHP(
   )
 
   return {
-    filename: `${projectName}_SHP.zip`,
+    filename: `${projectName}${cartographicDraft ? '_BORRADOR' : ''}_SHP.zip`,
     layers: layers.length,
     features: layers.reduce(
       (total, layer) => total + layer.count,

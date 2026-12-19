@@ -1,0 +1,117 @@
+/* Scoped to AMA Studio, Workspace and tools. Map, 3D and CAD rendering retain their own colors. */
+.ama-shell {
+  min-height: 100vh;
+  background-color: var(--ama-bg);
+  color: var(--ama-text);
+  color-scheme: dark;
+}
+.ama-shell[data-ama-theme="light"] { color-scheme: light; }
+.ama-shell .ama-header {
+  background-color: var(--ama-surface);
+  color: var(--ama-text);
+  border-color: var(--ama-line);
+}
+.ama-shell .ama-brand-dot { color: var(--ama-accent); }
+.ama-shell .ama-theme-switch {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--ama-line);
+  border-radius: 12px;
+  background: var(--ama-raised);
+  color: var(--ama-text);
+}
+.ama-shell .ama-theme-switch button {
+  min-height: 40px;
+  padding: 8px 11px;
+  border-radius: 8px;
+  font-size: .8125rem;
+  font-weight: 600;
+  color: var(--ama-muted);
+  cursor: pointer;
+}
+.ama-shell .ama-theme-switch button[aria-pressed="true"] {
+  background: var(--ama-action);
+  color: var(--ama-on-action);
+}
+.ama-shell .ama-theme-switch button:hover:not([aria-pressed="true"]) { color: var(--ama-text); background: var(--ama-field); }
+.ama-shell :is(a,button,select,input,textarea):focus-visible {
+  outline: 2px solid var(--ama-accent);
+  outline-offset: 3px;
+}
+/* Legacy panels use Tailwind color utilities. Override only the known neutral UI
+   palette, excluding specialized graphics and the deliberately dark image hero. */
+.ama-shell [class~="bg-[#090a0b]"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="bg-[#050505]"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="bg-[#080808]"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="bg-neutral-950"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="bg-zinc-950"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="bg-black"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *) { background-color: var(--ama-bg); }
+.ama-shell [class~="bg-[#111315]"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="bg-[#101010]"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="bg-[#121212]"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="bg-[#101214]"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="bg-neutral-900"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="bg-neutral-900/50"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="bg-zinc-900"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="bg-zinc-900/50"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="bg-[#17170f]"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *) { background-color: var(--ama-surface); }
+.ama-shell [class~="bg-[#191b1e]"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="bg-zinc-800"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="bg-neutral-800"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="bg-[#191919]"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="bg-[#1C1F23]"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *) { background-color: var(--ama-raised); }
+.ama-shell [class~="text-white"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="text-zinc-100"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="text-zinc-200"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="text-neutral-100"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="text-neutral-200"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="text-zinc-50"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *) { color: var(--ama-text); }
+.ama-shell [class~="text-zinc-300"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="text-zinc-400"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="text-zinc-500"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="text-neutral-300"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="text-neutral-400"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="text-neutral-500"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *) { color: var(--ama-muted); }
+.ama-shell [class~="text-amber-300"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="text-amber-400"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="text-[#D4A017]"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *) { color: var(--ama-accent); }
+.ama-shell [class~="text-red-300"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="text-red-400"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *) { color: var(--ama-danger); }
+.ama-shell [class~="text-green-300"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="text-green-400"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *) { color: var(--ama-success); }
+.ama-shell [class~="text-amber-200"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *) { color: var(--ama-warning); }
+.ama-shell [class~="border-zinc-800"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="border-zinc-700"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="border-zinc-600"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="border-zinc-500"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="border-neutral-800"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="border-neutral-700"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="border-neutral-600"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *) { border-color: var(--ama-line); }
+.ama-shell [class~="bg-amber-400"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *),
+.ama-shell [class~="bg-[#D4A017]"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *) { background-color: var(--ama-action); }
+.ama-shell [class~="text-black"]:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *) { color: var(--ama-on-action); }
+
+.ama-shell :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="range"]), select, textarea):not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *) {
+  background-color: var(--ama-field);
+  color: var(--ama-text);
+  border-color: var(--ama-line);
+}
+.ama-shell :is(input,textarea)::placeholder { color: var(--ama-muted); opacity: 1; }
+.ama-shell :is(input[type="radio"],input[type="checkbox"],input[type="range"]) { accent-color: var(--ama-brand); }
+.ama-shell .ama-keep-dark { color-scheme: dark; color: #F1F5F9; }
+.ama-shell .ama-google { background: #FFFFFF; color: #111418; border: 1px solid #8994A0; }
+.ama-shell .ama-google:hover { background: #E8EDF2; }
+.ama-shell[data-ama-theme="light"] [class~="hover:bg-zinc-800"]:hover:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *) { background-color: var(--ama-raised); }
+.ama-shell[data-ama-theme="light"] [class~="hover:text-white"]:hover:not(.ama-keep-dark, .ama-keep-dark *, .leaflet-container, .leaflet-container *, .cesium-widget, .cesium-widget *, .maplibregl-map, .maplibregl-map *, canvas, iframe, svg, svg *) { color: var(--ama-text); }
+.ama-shell [class~="hover:bg-amber-300"]:hover { background-color: #F9D679; }
+@media (max-width: 420px) {
+  .ama-shell .ama-theme-switch button { min-height: 38px; padding: 7px 8px; }
+}
+
+/* Keep drawing previews legible even on Light without altering drawing geometry. */
+.ama-shell [class~="bg-[#0B111A]"] { color: #F1F5F9; }
+.ama-shell [class~="bg-[#0B111A]"] [class~="text-zinc-400"] { color: #A1ADB9; }
+.ama-shell svg.lucide:is([class~="text-amber-300"],[class~="text-amber-400"],[class~="text-[#D4A017]"]):not(.ama-keep-dark *) { color: var(--ama-accent); }

@@ -1,6 +1,8 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { assertDesignerProject, decodeTransfer, isDesignerProject, TRANSFER_KEY } from '../../lib/claim-designer/design'
+import ClaimDraftPanel from '../../components/workspace/ClaimDraftPanel'
 import Link from 'next/link'
 import SmartImport from '../../components/SmartImport'
 import type { SmartImportData } from '../../components/SmartImport'
@@ -143,6 +145,8 @@ export default function PolygonStudio() {
     useState<ConcessionMode>('unknown')
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('project')
   const [entry, setEntry] = useState('')
+  const transferRead = useRef(false)
+  const [transferMessage, setTransferMessage] = useState('')
 
   function startEntry(kind: string, tab: WorkspaceTab) {
     setEntry(kind)
@@ -152,6 +156,10 @@ export default function PolygonStudio() {
 
   function correctCRS(nextDatum: string, nextZone: string) {
     if (nextDatum === datum && nextZone === zone) return
+    if (isDesignerProject(project ?? draftBase)) {
+      window.alert('El datum y huso del diseño se obtuvieron por transformación. No se permite reinterpretar esas coordenadas. Regrese al diseñador para generar otra propuesta.')
+      return
+    }
 
     const hasCoordinates =
       rows.some(row => row.east.trim() || row.north.trim()) ||
@@ -371,6 +379,30 @@ export default function PolygonStudio() {
     )
   }
 
+  // A one-time, same-tab transfer initiated explicitly by the visitor.
+  useEffect(() => {
+    if (transferRead.current) return
+    transferRead.current = true
+    const url = new URL(window.location.href)
+    if (url.searchParams.get('claimDesigner') !== '1') return
+    try {
+      const raw = sessionStorage.getItem(TRANSFER_KEY)
+      sessionStorage.removeItem(TRANSFER_KEY)
+      if (!raw) throw new Error('No se encontró la transferencia. Vuelva al visor o abra el archivo .AMA.')
+      const input = decodeTransfer(raw)
+      openProject(input)
+      setEntry('')
+      setTransferMessage('Diseño recibido correctamente. Revise y confirme el datum y huso, luego genere el proyecto integral. Todas las salidas son preliminares.')
+    } catch (error) {
+      setTransferMessage(error instanceof Error ? error.message : 'No se pudo recibir el diseño.')
+    } finally {
+      url.searchParams.delete('claimDesigner')
+      window.history.replaceState(window.history.state, '', url.toString())
+    }
+    // The import is intentionally once per route mount, not on form edits.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   function applyClaimGrid(grid: ClaimGridResult) {
 
     if (
@@ -469,7 +501,7 @@ export default function PolygonStudio() {
 
 
 
-    return {
+    const output: MiningProject = {
       ...base,
 
       updatedAt: new Date().toISOString(),
@@ -512,6 +544,8 @@ export default function PolygonStudio() {
         })),
       },
     }
+    if (isDesignerProject(output)) assertDesignerProject(output)
+    return output
   }
 
   function handleGenerateProject() {
@@ -622,6 +656,9 @@ export default function PolygonStudio() {
           Editor de perímetros mineros y geometrías escalonadas.
         </p>
 
+        {transferMessage && <div role="status" className="my-5 rounded-xl border border-amber-400/60 bg-[#121212] p-4 text-sm">{transferMessage} <button type="button" className="underline" onClick={()=>setTransferMessage('')}>Cerrar aviso</button></div>}
+        {isDesignerProject(project) && <div className="my-5 rounded-xl border border-amber-400/60 p-4 text-sm"><strong>Anteproyecto AMA Claim Designer</strong><p className="mt-1">Coordenadas transformadas de forma aproximada; se mantiene el CRS de origen. Los documentos y archivos técnicos no acreditan mensura ni constitución. Si necesita ajustar la geometría, vuelva al diseñador.</p></div>}
+
         <section className="my-6 rounded-2xl border border-zinc-700 bg-[#121212] p-5 md:p-7">
           <p className="text-sm font-bold text-[#D4A017]">PASO 1</p>
           <h2 className="mt-2 text-2xl font-bold">¿Cómo desea iniciar su proyecto?</h2>
@@ -642,6 +679,7 @@ export default function PolygonStudio() {
                 <span className="mt-1 block text-sm text-zinc-300">{description}</span>
               </button>
             ))}
+            <Link href="/tools/ama-geo" onClick={event => { if ((project || rows.some(row => row.east.trim() || row.north.trim())) && !window.confirm("Guarde el proyecto actual antes de salir si desea conservarlo. ¿Continuar al visor?")) event.preventDefault() }} className="min-h-24 rounded-xl border border-zinc-600 bg-black p-4 text-left hover:border-[#D4A017]"><span className="block text-lg font-bold">Dibujar en el catastro</span><span className="mt-1 block text-sm text-zinc-300">Diseñe una concesión en AMA Geo Ultra.</span></Link>
           </div>
         </section>
 
@@ -1252,10 +1290,13 @@ export default function PolygonStudio() {
             ),
 
             plans: (
-              <ProfessionalPlanStudio
-                generated={generatedProject}
-                current={generationCurrent}
-              />
+              <>
+                <ClaimDraftPanel generated={generatedProject} current={generationCurrent} />
+                <ProfessionalPlanStudio
+                  generated={generatedProject}
+                  current={generationCurrent}
+                />
+              </>
             ),
 
             export: (

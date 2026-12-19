@@ -3,6 +3,7 @@
 import { useState, useRef, useLayoutEffect } from 'react'
 
 import type { GeneratedProject } from '../../lib/ama-core'
+import { isDesignerProject } from '../../lib/claim-designer/design'
 
 import {
   preparePlan,
@@ -30,6 +31,7 @@ function PlanSession({
 }: {
   generated: GeneratedProject
 }) {
+  const cartographicDraft = isDesignerProject(generated.project)
   const [options, setOptions] = useState<PlanOptions>({
     legal: generated.project.metadata.concessionType === 'exploration' ? { name: generated.project.metadata.name, region: generated.project.metadata.region, province: '', commune: generated.project.metadata.commune, place: '', date: '', registration: '', court: generated.project.metadata.court, role: generated.project.metadata.caseNumber, linked: '', confirmed: false } : undefined,
     format: 'A3',
@@ -84,7 +86,7 @@ function PlanSession({
     try {
       const doc = await createProfessionalPDF(
         generated,
-        options
+        cartographicDraft && options.legal ? {...options,legal:{...options.legal,confirmed:false}} : options
       )
 
       if (!active.current) return
@@ -92,7 +94,7 @@ function PlanSession({
       const filename = (options.legal?.name.trim() || generated.project.metadata.name)
         .replace(/[^a-zA-Z0-9_-]+/g, '_')
 
-      doc.save(filename + '_PLANO_AMA.pdf')
+      doc.save(filename + (cartographicDraft ? '_BORRADOR_AMA.pdf' : '_PLANO_AMA.pdf'))
 
     } catch (err) {
       if (active.current) {
@@ -119,6 +121,7 @@ function PlanSession({
           PDF vectorial a escala real / Revision{' '}
           {generated.id.slice(0, 8)}
         </p>
+        {cartographicDraft && <p className="mt-2 text-sm text-amber-400">Diseño cartográfico preliminar: PDF de revisión, no plano de mensura ni documento legal terminado.</p>}
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[280px_minmax(0,1fr)]">
@@ -202,7 +205,7 @@ function PlanSession({
               {([['name','Nombre oficial'],['region','Región'],['province','Provincia'],['commune','Comuna'],['place','Lugar'],['date','Fecha pedimento'],['registration','Inscripción y registro'],['court','Juzgado'],['role','Rol']] as const).map(([key,label])=><label key={key} className="block text-sm">{label}<input className={field} value={options.legal![key]} onChange={e=>update('legal',{...options.legal!,[key]:e.target.value,confirmed:false})}/></label>)}
               <label className="block text-sm">Vértice ligado<select className={field} value={options.legal.linked} onChange={e=>update('legal',{...options.legal!,linked:e.target.value,confirmed:false})}><option value="">Seleccionar vértice según solicitud</option>{generated.project.geometry.perimeter.map((v,i)=><option key={i} value={v.name}>{v.name}</option>)}</select></label>
               {!options.legal.linked && <p className="text-sm text-amber-300">Seleccione el vértice ligado para dibujar la conexión del punto medio. Sin este dato se emitirá un borrador.</p>}
-              <label className="flex gap-2"><input type="checkbox" checked={options.legal.confirmed} onChange={e=>update('legal',{...options.legal!,confirmed:e.target.checked})}/> Confirmo los antecedentes y la ligazón según la solicitud.</label>
+              <label className="flex gap-2"><input type="checkbox" disabled={cartographicDraft} checked={!cartographicDraft && options.legal.confirmed} onChange={e=>update('legal',{...options.legal!,confirmed:e.target.checked})}/> Confirmo los antecedentes y la ligazón según la solicitud.</label>
             </div>}
           </fieldset>
 
@@ -212,7 +215,7 @@ function PlanSession({
             onClick={download}
             className="w-full rounded-lg bg-[#D4A017] px-4 py-3 font-bold text-black disabled:opacity-40"
           >
-            {busy ? 'Generando PDF...' : options.legal && (!options.legal.confirmed || !options.legal.linked) ? 'DESCARGAR BORRADOR PDF' : 'DESCARGAR PLANO PDF'}
+            {busy ? 'Generando PDF...' : cartographicDraft || (options.legal && (!options.legal.confirmed || !options.legal.linked)) ? 'DESCARGAR BORRADOR PDF' : 'DESCARGAR PLANO PDF'}
           </button>
 
           {(error || planError) && (
