@@ -1,3 +1,5 @@
+import { assertSpreadsheetFile, assertSpreadsheetWorkbook, SPREADSHEET_READ_ROWS } from './spreadsheet-limits'
+
 export type DocumentTable = {
   name: string
   rows: string[][]
@@ -138,17 +140,21 @@ export async function readDocument(
     extension === 'xlsx' ||
     extension === 'xls'
   ) {
+    assertSpreadsheetFile(file)
     const XLSX = await import('xlsx')
 
     const workbook = extension === 'csv'
       ? XLSX.read(await file.text(), {
           type: 'string',
-          raw: true
+          raw: true,
+          sheetRows: SPREADSHEET_READ_ROWS
         })
       : XLSX.read(await file.arrayBuffer(), {
-          type: 'array'
+          type: 'array',
+          sheetRows: SPREADSHEET_READ_ROWS
         })
 
+    assertSpreadsheetWorkbook(workbook)
     return workbook.SheetNames.map(name => ({
       name,
       rows: XLSX.utils

@@ -100,7 +100,17 @@ function record(value:unknown):Row {
  return value as Row
 }
 function array(value:unknown):unknown[] {if(!Array.isArray(value))throw new Error('Respuesta catastral incompatible.');return value}
-function attrs(value:unknown):Row {const a=record(value);if(objectId(a.OBJECTID)===null)throw new Error('Registro sin identificador válido.');return a}
+function attrs(value:unknown):Row {
+ const a=record(value)
+ if(!Object.prototype.hasOwnProperty.call(a,'OBJECTID')||objectId(a.OBJECTID)===null)throw new Error('Registro sin identificador válido.')
+ const safe:Row={}
+ for(const field of OUT_FIELDS.split(',')){
+  if(!Object.prototype.hasOwnProperty.call(a,field))continue
+  const v=a[field]
+  if(v===null||typeof v==='string'||typeof v==='boolean'||(typeof v==='number'&&Number.isFinite(v)))safe[field]=v
+ }
+ return safe
+}
 function ring(value:unknown):boolean {
  if(!Array.isArray(value)||value.length<4)return false
  return value.every(p=>Array.isArray(p)&&p.length>=2&&typeof p[0]==='number'&&typeof p[1]==='number'&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&Math.abs(p[0])<=180&&Math.abs(p[1])<=90)
