@@ -1,5 +1,6 @@
-import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
+import { boundedJson as reply, readBoundedJson, PayloadLimitError } from '../../response-limits'
+import { authorizeTerrain } from '../guard'
 import { fromUrl } from 'geotiff'
 import proj4 from 'proj4'
 import { approvedAsset, composeRGB, outputGrid, samplingPlan, utmDefinition, validBounds } from '../../../../tools/lib/terrain-engine/satellite-grid'
@@ -7,7 +8,7 @@ import type { Bounds } from '../../../../tools/lib/terrain-engine/satellite-grid
 
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
-const reply=(data:unknown,status=200)=>NextResponse.json(data,{status,headers:{'Cache-Control':'no-store'}})
+export const maxDuration=120
 const catalog='https://earth-search.aws.element84.com/v1/search'
 let busy=false
 type Scene={id:string;date:string;cloud:number|null;url:string;bbox:Bounds}
@@ -37,7 +38,7 @@ async function findScenes(b:Bounds,signal:AbortSignal){
   // Some catalog deployments do not accept the sort extension; retry once.
   if(result.status===400||result.status===422)result=await search(params)
   if(!result.ok)throw new Error('Catálogo satelital no disponible.')
-  return scenes(await result.json(),b)
+  return scenes(await readBoundedJson(result,4_000_000),b)
 }
 async function readScene(s:Scene,b:Bounds,signal:AbortSignal){
   const tiff=await fromUrl(s.url,{allowFullFile:false},signal),im=await tiff.getImage()
@@ -61,19 +62,18 @@ async function readScene(s:Scene,b:Bounds,signal:AbortSignal){
 }
 
 export async function POST(req:NextRequest){
-  if(process.env.NODE_ENV!=='development'||process.env.AMA_TERRAIN_ENABLED!=='true')return reply({error:'Motor satelital experimental deshabilitado.'},404)
+  if(process.env.AMA_TERRAIN_ENABLED!=='true')return reply({error:'Motor satelital deshabilitado.'},404)
   if(req.headers.get('origin')!==req.nextUrl.origin)return reply({error:'Origen no autorizado.'},403)
   if(!req.headers.get('content-type')?.startsWith('application/json'))return reply({error:'Formato de solicitud incompatible.'},415)
-  if(Number(req.headers.get('content-length')||0)>1000)return reply({error:'Solicitud excesiva.'},413)
-  if(busy)return reply({error:'Motor satelital ocupado. Intente nuevamente.'},429)
-  busy=true
-  const signal=AbortSignal.any([req.signal,AbortSignal.timeout(90000)])
+  let held=false
   try{
-    const raw=await req.text()
-    if(raw.length>1000)return reply({error:'Solicitud excesiva.'},413)
     let body:unknown
-    try{body=JSON.parse(raw)}catch{return reply({error:'Extensión inválida.'},400)}
+    try{body=await readBoundedJson(req,1000)}catch(e){return reply({error:e instanceof PayloadLimitError?'Solicitud excesiva.':'Extensión inválida.'},e instanceof PayloadLimitError?413:400)}
     if(!validBounds(body))return reply({error:'Extensión satelital inválida o excesiva.'},400)
+    if(busy)return reply({error:'Motor satelital ocupado. Intente nuevamente.'},429)
+    busy=true;held=true
+    const denied=await authorizeTerrain('satellite');if(denied)return denied
+    const signal=AbortSignal.any([req.signal,AbortSignal.timeout(90000)])
     const available=await findScenes(body,signal)
     if(!available.length)return reply({error:'No se encontró una escena Sentinel-2 con cobertura del entorno en el último año.'},422)
     let attempted=0
@@ -92,5 +92,5 @@ export async function POST(req:NextRequest){
     return reply({error:'No se pudo obtener una textura Sentinel-2 con cobertura suficiente. El relieve sigue disponible.',attempted},422)
   }catch{
     return reply({error:'No se pudo consultar Sentinel-2. Revise conexión e intente nuevamente.'},502)
-  }finally{busy=false}
+  }finally{if(held)busy=false}
 }

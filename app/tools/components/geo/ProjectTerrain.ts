@@ -20,7 +20,7 @@ export function installTerrain(host:HTMLElement,data:MapData,L:typeof Leaflet,ma
  const p=data.perimeter
  const inside=(x:number,y:number)=>{let hit=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a.lat>y)!==(b.lat>y)&&x<(b.lng-a.lng)*(y-a.lat)/(b.lat-a.lat)+a.lng)hit=!hit}return hit}
  button.onclick=async()=>{
-  if(!window.confirm('Se solicitarán archivos y bloques de Copernicus correspondientes a la ubicación del proyecto. ¿Continuar con la prueba local?'))return
+  if(!window.confirm('Se solicitarán archivos y bloques de Copernicus correspondientes a la ubicación del proyecto. La consulta utiliza la extensión geográfica del entorno; no envía el nombre del proyecto. ¿Continuar?'))return
   request?.abort();const c=new AbortController();request=c;button.disabled=true;closeUltra();layer?.remove();result.replaceChildren();status.textContent='Leyendo superficie DEM...'
   try{
    const xs=p.map(v=>v.lng),ys=p.map(v=>v.lat),pad=0.001

@@ -1,16 +1,17 @@
-import { NextRequest, NextResponse } from 'next/server'
+import type { NextRequest } from 'next/server'
+import { boundedJson, readBoundedJson, PayloadLimitError, MAX_JSON_BYTES } from '../response-limits'
 export const dynamic = 'force-dynamic'
 const base = 'https://arcgisawa.sernageomin.cl/server/rest/services/VIEW_WGS84/FeatureServer/2/query'
 const fields = 'OBJECTID,NUMERO_ROL,DV_ROL,NOMBRE,HECTAREAS,SITUACION_CONCESION,TIPO_CONCESION,DATUM,HUSO,COMUNA,TITULAR_NOMBRE,ID_CONCESION,FECHA_ACTUALIZACION'
 export async function GET(req: NextRequest) {
-  if (process.env.AMA_GEO_ENABLED !== 'true') return NextResponse.json({error:'Catastro experimental deshabilitado.'},{status:503})
+  if (process.env.AMA_GEO_ENABLED !== 'true') return boundedJson({error:'Catastro deshabilitado.'},503)
   const p=req.nextUrl.searchParams
   const q=(p.get('q')||'').trim().toUpperCase()
   const field=p.get('field')||'NOMBRE'
   const allowed=['NOMBRE','NUMERO_ROL','TITULAR_NOMBRE','COMUNA']
   const types=(p.get('types')||'').split(',').filter(x=>['EXPLORACION','EXPLOTACION'].includes(x))
   const states=(p.get('states')||'').split(',').filter(x=>['CONSTITUIDA','EN TRAMITE','ELIMINADA'].includes(x))
-  const fail=(error:string,status=400)=>NextResponse.json({error},{status})
+  const fail=(error:string,status=400)=>boundedJson({error},status)
   if(!types.length||!states.length||!allowed.includes(field))return fail('Filtros invalidos.')
   const list=(a:string[])=>a.map(x=>"'"+x+"'").join(',')
   let where=`TIPO_CONCESION IN (${list(types)}) AND SITUACION_CONCESION IN (${list(states)})`
@@ -26,9 +27,8 @@ export async function GET(req: NextRequest) {
   try{
     const r=await fetch(base+'?'+params,{cache:'no-store',signal:AbortSignal.timeout(20000),redirect:'error'})
     if(!r.ok)return fail('Servicio catastral no disponible.',502)
-    const raw=await r.text();if(raw.length>8000000)return fail('Respuesta demasiado grande. Reduzca el area.',502)
-    const data=JSON.parse(raw)
+    const data=await readBoundedJson(r,MAX_JSON_BYTES) as {error?:unknown;type?:string;features?:unknown[];exceededTransferLimit?:boolean}
     if(data.error||data.type!=='FeatureCollection'||!Array.isArray(data.features))return fail('Respuesta catastral incompatible.',502)
-    return NextResponse.json({collection:data,limited:data.features.length>=100||data.exceededTransferLimit===true,queriedAt:new Date().toISOString()},{headers:{'Cache-Control':'no-store'}})
-  }catch{return fail('No se pudo consultar SERNAGEOMIN.',502)}
+    return boundedJson({collection:data,limited:data.features.length>=100||data.exceededTransferLimit===true,queriedAt:new Date().toISOString()})
+  }catch(e){return e instanceof PayloadLimitError?fail('Respuesta demasiado grande. Reduzca el área.',413):fail('No se pudo consultar SERNAGEOMIN.',502)}
 }
