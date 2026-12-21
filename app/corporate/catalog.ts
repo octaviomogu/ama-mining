@@ -1,10 +1,15 @@
-export const SITE = 'https://www.amamining.com'
+import { growthGuides } from './growth-guides'
+
+export const SITE = 'https://amamining.com'
 export const CONTACT_EMAIL = 'octaviomoya@gmail.com'
 export const PHONE = '+56 9 6863 1097'
 export const WHATSAPP = 'https://wa.me/56968631097'
 export type Entry = {
  slug: string; title: string; description: string; intro: string; bullets: readonly string[];
  outcome: string; href?: string; cta?: string
+ sections?: readonly {title:string; paragraphs:readonly string[]}[]
+ sources?: readonly {title:string; href:string}[]
+ related?: readonly {title:string; href:string}[]
 }
 export const services = [
  {slug:'constitucion-minera',title:'Constitución de concesiones mineras',description:'Asesoría jurídica y técnica para constituir concesiones mineras de exploración y explotación en Chile.',intro:'Acompañamos el proyecto desde el estudio territorial preliminar hasta la preparación y seguimiento de los antecedentes de constitución. Coordinamos el trabajo jurídico, de ingeniería y peritaje según la etapa de cada expediente.',bullets:['Estudio del área de interés, catastro y posibles superposiciones.','Preparación de antecedentes de pedimentos y manifestaciones, según corresponda.','Coordinación de planos, mensuras y documentación técnica.','Seguimiento de hitos y revisión profesional del expediente.'],outcome:'Una estrategia de constitución ajustada al terreno, los antecedentes y el objetivo del titular.'},
@@ -32,10 +37,11 @@ export const articles = [
  {slug:'antes-de-constituir',title:'Qué revisar antes de constituir una concesión minera',description:'Guía de preparación: antecedentes territoriales, coordenadas, expediente y coordinación profesional.',intro:'El primer paso es definir el objetivo del proyecto y revisar los antecedentes del terreno. Un estudio previo ordenado permite identificar información faltante antes de avanzar con un expediente.',bullets:['Reúne los antecedentes del área de interés y la fuente de sus coordenadas.','Revisa el sistema de referencia, el catastro disponible y las posibles intersecciones.','Define el alcance de asesoría jurídica e ingeniería y organiza los hitos que deben revisarse.'],outcome:'Cada caso exige revisar fuentes oficiales y normativa vigente con el profesional responsable.'},
  {slug:'antes-de-un-remate',title:'Qué estudiar antes de participar en un remate minero',description:'Checklist de evaluación documental, territorial y económica de un activo minero en remate.',intro:'No todos los activos mineros son equivalentes. Antes de definir una estrategia de participación, reúne la información del remate y del activo y evalúa qué aspectos necesitan una comprobación adicional.',bullets:['Reúne los antecedentes y condiciones del remate directamente desde las fuentes pertinentes.','Investiga el título, la ubicación y las características territoriales del activo.','Evalúa los costos asociados, la incertidumbre y la estrategia de participación con asesoría profesional.'],outcome:'Esta guía orienta una revisión preliminar; no sustituye un estudio jurídico o económico del caso.'},
  {slug:'datum-y-huso',title:'Por qué datum y huso importan en un plano minero',description:'Diferencias entre identificar y transformar un sistema de coordenadas y cómo evitar errores geoespaciales.',intro:'Los mismos números pueden representar ubicaciones distintas si se interpretan con un sistema de referencia diferente. Por eso es importante conservar la información original y distinguir una corrección de identificación de una transformación matemática.',bullets:['Identifica el dato desde su documento o archivo de origen.','No cambies manualmente el datum para conseguir una ubicación aparentemente correcta.','Si necesitas transformar datos, conserva los originales y contrasta el resultado con antecedentes independientes.'],outcome:'Una conversión de coordenadas no reemplaza la comprobación geodésica exigida para trabajos oficiales.',href:'/herramientas/transformador-datum',cta:'Conocer el transformador'},
+ ...growthGuides,
 ] as const satisfies readonly Entry[]
 export const sections:readonly {base:string; entries:readonly Entry[]}[] = [
  {base:'/servicios',entries:services},{base:'/herramientas',entries:tools},{base:'/tecnologia',entries:technology},{base:'/insights/guias',entries:articles},
 ]
-export const publicPaths = ['/', '/en', '/servicios', '/herramientas', '/tecnologia', '/ama', '/tools', '/insights', ...sections.flatMap(s=>s.entries.map(e=>s.base+'/'+e.slug))]
+export const publicPaths = ['/', '/en', '/servicios', '/herramientas', '/tecnologia', '/ama', '/tools', '/insights', '/comunidad', '/contacto-profesional', '/privacidad', ...sections.flatMap(s=>s.entries.map(e=>s.base+'/'+e.slug))]
 export function findEntry(base:string, slug:string):Entry|undefined {return sections.find(s=>s.base===base)?.entries.find(e=>e.slug===slug)}
 export function emailLink(subject:string) {return 'mailto:'+CONTACT_EMAIL+'?subject='+encodeURIComponent('AMA - '+subject)}

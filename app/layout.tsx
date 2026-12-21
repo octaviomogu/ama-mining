@@ -1,4 +1,7 @@
 import type { Metadata } from 'next'
+import { Suspense } from 'react'
+import { GrowthAnalytics } from './corporate/GrowthAnalytics'
+import { verificationToken } from './corporate/growth-policy'
 import './globals.css'
 import { SITE } from './corporate/catalog'
 
@@ -10,7 +13,8 @@ export const metadata: Metadata = {
  robots:{index:false,follow:false,googleBot:{index:false,follow:false}},
  icons:{icon:'/favicon.ico',shortcut:'/favicon.ico',apple:'/apple-touch-icon.png'},
  manifest:'/site.webmanifest',
+ ...(verificationToken(process.env.AMA_GOOGLE_SITE_VERIFICATION)?{verification:{google:verificationToken(process.env.AMA_GOOGLE_SITE_VERIFICATION)}}:{}),
 }
 export default function RootLayout({children}:Readonly<{children:React.ReactNode}>) {
- return <html lang="es"><body>{children}</body></html>
+ return <html lang="es"><body>{children}{process.env.AMA_ANALYTICS_ENABLED==='true'&&process.env.VERCEL_ENV==='production'&&<Suspense fallback={null}><GrowthAnalytics/></Suspense>}</body></html>
 }
