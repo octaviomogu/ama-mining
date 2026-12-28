@@ -16,6 +16,7 @@ export function CorporateShell({children,english=false}:{children:ReactNode;engl
      <Link href="/tecnologia">{english?'Technology (ES)':'Tecnología'}</Link>
      <Link href="/herramientas">{english?'Tools (ES)':'Herramientas'}</Link>
      <Link href="/insights">{english?'Insights (ES)':'Conocimiento'}</Link>
+     <Link href="/agua">AMA Water</Link>
     </nav>
     <div className="corp-nav-actions"><Link href={english?'/':'/en'} aria-label={english?'Español':'English'}>{english?'ES':'EN'}</Link><Link href="/ama" className="corp-btn corp-btn-gold corp-small">Mining Studio <ArrowUpRight size={16}/></Link></div>
    </div>
@@ -42,7 +43,7 @@ export function Home() {
    <div className="corp-hero-picture"><Image src="/images/mining-about.png" alt="Paisaje y operación minera" fill sizes="100vw" priority className="corp-hero-image"/></div>
    <div className="corp-wrap corp-hero-inner">
     <div className="corp-hero-copy"><p className="corp-kicker">ANDES MINING ADVISORY</p><h1>Constituimos concesiones mineras. <em>Protegemos su valor.</em></h1><p className="corp-lead">Asesoría jurídica, ingeniería y tecnología para concesiones mineras, remates, inversión y protección de derechos. Desde el estudio del territorio hasta la gestión de tu proyecto.</p>
-     <div className="corp-actions"><Link href="/servicios/constitucion-minera" className="corp-btn corp-btn-gold">Constituir una concesión <ArrowRight size={19}/></Link><Link href="/ama" className="corp-btn corp-btn-outline">Explorar Mining Studio <ArrowUpRight size={18}/></Link></div>
+     <div className="corp-actions"><Link href="/servicios/constitucion-minera" className="corp-btn corp-btn-gold">Constituir una concesión <ArrowRight size={19}/></Link><Link href="/ama" className="corp-btn corp-btn-outline">Explorar Mining Studio <ArrowUpRight size={18}/></Link><Link href="/agua" className="corp-btn corp-btn-outline" style={{borderColor:"#83E3DF",color:"#83E3DF"}}>AMA Water <ArrowUpRight size={18}/></Link></div>
      <Link href="/contacto-profesional" className="corp-text-link">Solicitar asesoría profesional <ArrowRight size={16}/></Link>
     </div>
     <div className="corp-hero-caption"><MapPin size={16}/> Chile · Asesoría estratégica regional</div>
