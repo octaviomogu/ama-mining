@@ -39,6 +39,10 @@ export default async function Dashboard(){
    <Link href={ROUTES.project} prefetch={false} className="group flex items-center gap-4 rounded-2xl bg-amber-400 p-5 text-black hover:bg-amber-300 sm:p-7 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
      <FilePlus size={32} className="shrink-0"/><div className="flex-1"><h2 className="text-2xl font-bold">Nuevo proyecto minero</h2><p className="mt-1 text-base text-black/80">Inicia desde coordenadas, un documento o un Shapefile.</p></div><ArrowRight size={24} className="shrink-0"/>
    </Link>
+   <section aria-label="AMA Water" className="grid gap-3 sm:grid-cols-2">
+    <Link href="/agua" prefetch={false} className="rounded-xl border border-teal-500/60 bg-[#102f40] p-5 text-white hover:border-teal-300"><h2 className="text-xl font-bold">AMA Water</h2><p className="mt-2 text-sm text-teal-100">Solicita evaluación hídrica en Chile y revisa tus solicitudes.</p></Link>
+    {!staffError&&staff===true&&<Link href="/ama/water" prefetch={false} className="rounded-xl border border-teal-500/60 bg-[#102f40] p-5 text-white hover:border-teal-300"><h2 className="text-xl font-bold">Centro profesional Water</h2><p className="mt-2 text-sm text-teal-100">Visor, antecedentes, ingeniería y atención de solicitudes.</p></Link>}
+   </section>
    <section aria-labelledby="recent">
     <div className="flex flex-wrap items-center justify-between gap-3"><h2 id="recent" className="text-2xl font-semibold">Proyectos recientes</h2><Link href={cloudLink()} prefetch={false} className="font-medium text-amber-300 underline underline-offset-4">Abrir biblioteca</Link></div>
     {projectError?<p role="alert" className="mt-4 rounded-xl border border-amber-400/40 p-4 text-amber-200">No se pudieron consultar los proyectos. Intenta nuevamente.</p>:

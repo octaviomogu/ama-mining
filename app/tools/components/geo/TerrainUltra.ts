@@ -1,3 +1,5 @@
+import {paintLayer,type Layer} from '../../../geoscience/layers'
+import {mountGeoscience} from '../../../geoscience/controls'
 import { fetchSatellite } from './TerrainSatellite'
 import type { SatelliteTexture } from './TerrainSatellite'
 import { textureUV } from '../../lib/terrain-engine/satellite-grid'
@@ -70,6 +72,7 @@ export function mountTerrainUltra(host:HTMLElement, tiles:SurfaceTile[], perimet
   let disposed=false, widget:Widget|undefined, objects:PrimitiveCollection|undefined
   let observer:ResizeObserver|undefined
   let satellite:SatelliteTexture|undefined, satelliteRequest:AbortController|undefined
+  let science:Layer|null=null
   let consent=false, lastRelief:ReliefMode='relieve'
   const cancelSatellite=()=>{satelliteRequest?.abort();satelliteRequest=undefined}
   const events=new AbortController(), signal=events.signal
@@ -101,6 +104,7 @@ export function mountTerrainUltra(host:HTMLElement, tiles:SurfaceTile[], perimet
     s.addEventListener('change',()=>change(s.value),{signal});l.append(s);controls.append(l);return s
   }
   const modes=select('Estilo',[['relieve','Relieve natural'],['satellite','Satélite · Sentinel-2'],['altura','Altitud'],['gris','Monocromo']],v=>{
+    if(v==='satellite'&&science){modes.value=mode;satelliteStatus.textContent='Quite la capa geológica para activar Sentinel-2.';return}
     if(v!=='satellite'){
       cancelSatellite();lastRelief=v as ReliefMode;mode=lastRelief;satelliteStatus.textContent='';rebuild();return
     }
@@ -136,6 +140,8 @@ export function mountTerrainUltra(host:HTMLElement, tiles:SurfaceTile[], perimet
   const status=document.createElement('p');status.className='px-4 pt-3 text-sm text-amber-300';status.setAttribute('role','status');status.textContent='Preparando motor 3D local…';panel.append(status)
   const satelliteStatus=document.createElement('p');satelliteStatus.className='px-4 text-sm text-amber-300';satelliteStatus.setAttribute('role','status');panel.append(satelliteStatus)
   const note=document.createElement('p');note.className='px-4 pb-4 pt-2 text-xs text-zinc-400';note.textContent='Arrastre para rotar e inclinar; rueda o botones para acercar. DSM de resolución nominal 30 m; altura relativa para visualización, perímetro y rótulos aproximados. No sustituye una mensura ni modifica coordenadas, datum o cálculos. Las discontinuidades entre bloques y zonas sin datos se conservan.';panel.append(note)
+  let profileSample:(lon:number,lat:number)=>number|null=()=>null
+  mountGeoscience(panel,layer=>{science=layer;if(layer){cancelSatellite();mode=lastRelief;modes.value=mode;satelliteStatus.textContent='Capa local sobre relieve. Quite la capa para volver a Sentinel-2.'}else satelliteStatus.textContent='';rebuild()},signal,(lon,lat)=>profileSample(lon,lat))
   const fail=(e:unknown)=>{
     if(disposed||signal.aborted)return
     observer?.disconnect();cancelSatellite()
@@ -150,6 +156,7 @@ export function mountTerrainUltra(host:HTMLElement, tiles:SurfaceTile[], perimet
       const C=await loadEngine()
       if(disposed)return
       const mesh=buildMeshTiles(tiles)
+      profileSample=(lon,lat)=>meshHeight(mesh,lon,lat)
       if(!mesh.length)throw new Error('No hay triángulos válidos.')
       const triCount=mesh.reduce((n,t)=>n+t.indices.length/3,0)
       const lon0=(Math.min(...tiles.map(t=>t.lon))+Math.max(...tiles.map(t=>t.lon+(t.width-1)*t.dx)))/2
@@ -188,7 +195,7 @@ export function mountTerrainUltra(host:HTMLElement, tiles:SurfaceTile[], perimet
       }
       function renderMesh(initial:boolean) {
         if(disposed||w.isDestroyed())return
-        const sat=mode==='satellite'?satellite:undefined
+        const sat=mode==='satellite'&&!science?satellite:undefined
         const reliefMode:ReliefMode=mode==='satellite'?'relieve':mode
         scene.light=new C.DirectionalLight({direction:C.Cartesian3.normalize(light,light),intensity:sat?1.15:2.0})
         if(objects){scene.primitives.remove(objects);objects=undefined}
@@ -210,10 +217,12 @@ export function mountTerrainUltra(host:HTMLElement, tiles:SurfaceTile[], perimet
           const geometry=C.GeometryPipeline.computeNormal(new C.Geometry({
             attributes:attrs,indices:t.indices,primitiveType:C.PrimitiveType.TRIANGLES,boundingSphere:sphere
           }))
+          const surface=sat?sat.canvas:texture(t,reliefMode,low,high)
+          if(science)paintLayer(surface,t,science)
           group.add(new C.Primitive({
             geometryInstances:new C.GeometryInstance({geometry}),
             appearance:new C.MaterialAppearance({
-              material:C.Material.fromType('Image',{image:sat?sat.canvas:texture(t,reliefMode,low,high)}),
+              material:C.Material.fromType('Image',{image:surface}),
               materialSupport:C.MaterialAppearance.MaterialSupport.TEXTURED,translucent:false,closed:false,faceForward:true
             }),asynchronous:false,allowPicking:false
           }))
@@ -267,6 +276,7 @@ export function mountTerrainUltra(host:HTMLElement, tiles:SurfaceTile[], perimet
         }
         const key=document.createElement('div');key.className='mt-2 text-amber-300';key.textContent='— Perímetro del proyecto'
         legend.append(key)
+        if(science){const info=document.createElement('div');info.className='max-w-xs mt-1';info.textContent='Capa '+science.kind+' · '+science.source+' (sobre relieve; sin Sentinel simultáneo)';legend.append(info)}
         updateVisibility();updateCamera()
         status.textContent=triCount.toLocaleString('es-CL')+' triángulos · '+ex.toFixed(1)+'× vertical · '+mesh.length+' bloques con malla'+(sat?' · Escena '+sat.sceneId:'')
       }

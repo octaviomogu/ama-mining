@@ -7,6 +7,7 @@ import { ROUTES } from './experience/navigation'
 export const metadata=publicMetadata('/ama','AMA Mining Studio: software para ingeniería minera','Crea proyectos mineros, consulta el catastro, estudia el terreno y prepara documentación técnica con AMA Mining Studio.')
 
 const features = [
+  {title:'AMA Water · Chile',description:'Solicita una evaluación hídrica y sigue tu caso con el equipo profesional.',href:'/agua',icon:Globe2},
   {title:'Diseña tu proyecto',description:'Parte desde coordenadas, documentos o archivos geoespaciales y prepara planos y capas.',href:ROUTES.project,icon:FileCheck},
   {title:'Consulta el territorio',description:'Busca concesiones y revisa su contexto catastral. Analiza superposiciones desde tu proyecto.',href:ROUTES.cadastre,icon:Globe2},
   {title:'Estudia el terreno',description:'Visualiza elevaciones, pendientes, perfiles y relieve 3D desde tu proyecto generado.',href:ROUTES.project,icon:Layers},
